@@ -40,3 +40,9 @@ test("brief names the checks for what is being built", () => {
   assert.match(t, /access\.webhook-signature/);
   assert.match(t, /effects\.consumer-dedupe/);
 });
+
+test("lookup takes a full check id, its slug, or a report finding id", async () => {
+  const { lookup } = await import("../lib/checks.mjs");
+  for (const q of ["contract.page-size-capped", "page-size-capped", "page-size-capped-c65dcd09bd"])
+    assert.match(lookup(q), /^contract\.page-size-capped \[/, q);
+});

@@ -8,6 +8,7 @@ All notable changes to plumb. The format follows [Keep a Changelog](https://keep
 - New lead rule `limit-no-floor` (`contract.page-size-capped`): a page size capped from above only. SQLite reads a negative `LIMIT` as no limit, and a fraction raises `datatype mismatch`.
 - New lead rule `pg-concurrent-in-tx` (`data.migration-lock`): `CREATE INDEX CONCURRENTLY` in a migration file with other statements, which runs inside a transaction block and fails.
 - Lead rules can require a pattern in the file (`requireFile`).
+- `plumb lookup` takes a check's short name (`page-size-capped`) or a finding id from a report (`page-size-capped-c65dcd09bd`) as well as the full id.
 - The `ledger` and `kiosk` fixtures no longer carry the real defects the first eval found in them (ambiguous session query, falsy JSON bodies, empty outbox mail, unscoped invoice account, query-string limiter key, unfloored page sizes, concurrent index in a multi-statement migration). 42 operators, all caught; 0 leads on the unmutated fixtures.
 - Publishing runs in a GitHub environment that only `v*` tags can deploy to, and a test keeps the npm tarball to the files the package needs.
 
