@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "plumb",
   "displayName": "plumb",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Evidence-graded API and backend review for coding agents. Builds an inventory of routes, consumers, cron jobs, webhooks and Durable Objects with their guards and effects, raises leads from line patterns and a guard matrix, and walks the model through seven checked steps. Every finding must cite a catalogue check, a file and line whose text matches, and a scenario; the engine grades it by source authority and by proof, and reports missing controls separately. Zero dependencies; CLI, MCP server and skill.",
   "author": {
     "name": "Ashwin Sathian",
