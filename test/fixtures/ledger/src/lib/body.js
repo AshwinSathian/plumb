@@ -17,12 +17,19 @@ export async function readJson(req, res, limit = MAX_JSON_BYTES) {
     }
     chunks.push(chunk);
   }
+  let value;
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch {
     res.status(400).json({ error: { code: "bad_json", message: "Body is not valid JSON" } });
     return null;
   }
+  // Callers read null as "already answered", so a body of null, 0 or "" must not reach them.
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    res.status(400).json({ error: { code: "bad_json", message: "Body must be a JSON object" } });
+    return null;
+  }
+  return value;
 }
 
 export const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => obj[k] !== undefined).map((k) => [k, obj[k]]));

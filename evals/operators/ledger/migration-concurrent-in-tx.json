@@ -1,0 +1,18 @@
+{
+  "id": "migration-concurrent-in-tx",
+  "fixture": "ledger",
+  "rule": "pg-concurrent-in-tx",
+  "expect": {
+    "file": "migrations/003_transfers_org_created_idx.sql",
+    "text": "CONCURRENTLY"
+  },
+  "edits": [
+    {
+      "file": "migrations/003_transfers_org_created_idx.sql",
+      "find": "ON transfers (org_id, created_at);\n",
+      "replace": "ON transfers (org_id, created_at);\nALTER TABLE transfers ADD COLUMN memo TEXT;\n"
+    }
+  ],
+  "decoy": "migrations/003_transfers_org_created_idx.sql before the edit: the concurrent index alone in its file",
+  "what": "A second statement in the file puts the concurrent index inside a transaction block, so Postgres refuses the migration."
+}

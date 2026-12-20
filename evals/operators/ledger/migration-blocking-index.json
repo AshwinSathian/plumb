@@ -3,11 +3,11 @@
   "fixture": "ledger",
   "rule": "pg-blocking-ddl",
   "expect": {
-    "file": "migrations/002_invoices.sql"
+    "file": "migrations/003_transfers_org_created_idx.sql"
   },
   "edits": [
     {
-      "file": "migrations/002_invoices.sql",
+      "file": "migrations/003_transfers_org_created_idx.sql",
       "find": "CREATE INDEX CONCURRENTLY transfers_org_created_idx",
       "replace": "CREATE INDEX transfers_org_created_idx"
     }

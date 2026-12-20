@@ -13,6 +13,16 @@ Not a defect when: the operation is optional (a metric, a cache warm) and the co
 Verified: 2026-12-20 https://www.usenix.org/conference/osdi14/technical-sessions/presentation/yuan
 Verified: 2026-12-20 https://www.eecg.toronto.edu/~yuan/papers/failure_analysis_osdi14.pdf
 
+## Main path
+
+Error handling is reviewed after the code works; a handler can also fail on every call because the main path is wrong. MITRE's CWE-684, "Incorrect Provision of Specified Functionality", covers code that "does not function according to its published specifications". MITRE marks it a class whose more specific children may fit better, so name the concrete fault in the finding: a query that the database rejects (an ambiguous or missing column, a type mismatch), a value of the wrong shape passed to a callee, a message built from the wrong field, a check that can never be true. Trace it from the entry point, and prefer a reproduction (`Proven`) when one is cheap.
+
+In code: `SELECT org_id FROM sessions JOIN users ON users.id = sessions.user_id` when both tables have `org_id`; `send({ text: row.kind })` where the body should come from the payload.
+
+Not a defect when: the path is unreachable in the deployed configuration and the code or docs say so.
+
+Verified: 2026-12-20 https://cwe.mitre.org/data/definitions/684.html
+
 ## Success on failure
 
 Catching an error and answering 2xx or `{ ok: true }` tells the client the work was done. RFC 9110 defines 2xx as "the client's request was successfully received, understood, and accepted". The client will not retry and the user will not be told, so the lost write stays lost. Yuan et al. show an HBase data loss caused by ignoring an exception. Answer with a status and body that say what failed.

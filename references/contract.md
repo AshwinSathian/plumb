@@ -61,10 +61,13 @@ Verified: 2026-12-20 https://owasp.org/API-Security/editions/2023/en/0xa8-securi
 
 AIP-158 says collections "must provide pagination at the outset, as it is a backwards-incompatible change to add pagination to an existing method". AIP-180 explains why: old clients that got everything will assume a first page is the whole list. The server sets the cap. AIP-158 says an over-large `page_size` should be coerced down to the maximum. AIP-158 also allows an optional `skip` field alongside page tokens, so offset-style access is not banned. Zalando rule #160 prefers cursor-based pagination. Offset paging can duplicate or drop rows when data changes between requests, and it is slow on very big or sharded data sets. Offset still has wider framework support and allows jumping to a page.
 
-In code: `app.get('/orders', () => db.order.findMany())` with no `take`, or `limit = req.query.limit` passed through with no maximum.
+A cap needs a floor too. SQLite documents that "if the LIMIT expression evaluates to a negative value, then there is no upper bound on the number of rows returned", so `Math.min(limit, 100)` alone lets `limit=-1` read the whole table; a fractional value makes SQLite raise `datatype mismatch`, which becomes a 500.
+
+In code: `app.get('/orders', () => db.order.findMany())` with no `take`, or `limit = req.query.limit` passed through with no maximum. Or `Math.min(Number(q.limit) || 20, 100)` with no lower bound.
 
 Not a defect when: the list is fixed-size by design (an enum, a config table), or it is a small admin list using offset.
 
+Verified: 2026-12-20 https://www.sqlite.org/lang_select.html
 Verified: 2026-12-20 https://google.aip.dev/158
 Verified: 2026-12-20 https://google.aip.dev/180
 Verified: 2026-12-20 https://opensource.zalando.com/restful-api-guidelines/

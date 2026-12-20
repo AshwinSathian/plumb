@@ -94,12 +94,14 @@ Verified: 2026-12-20 https://node-postgres.com/apis/client
 
 ## Migrations
 
-Change schemas with expand and contract: add the new form, migrate clients, then remove the old form once nothing uses it. Do not rename or drop a column the running version still reads. Postgres lock hazards: `ALTER TABLE` takes `ACCESS EXCLUSIVE` unless noted. A plain `CREATE INDEX` blocks writes until done; `CONCURRENTLY` does not, but cannot run in a transaction block and leaves an invalid index if it fails. Add constraints `NOT VALID`, then `VALIDATE CONSTRAINT`, which takes only `SHARE UPDATE EXCLUSIVE`. `SET NOT NULL` scans the table unless a valid `CHECK (col IS NOT NULL)` already proves it. Since Postgres 11, `ADD COLUMN` with a constant default needs no table rewrite. squawk has rules such as `require-concurrent-index-creation`, `constraint-missing-not-valid`, `renaming-column` and `ban-drop-column`. strong_migrations recommends ignoring a column in the app before removing it.
+Change schemas with expand and contract: add the new form, migrate clients, then remove the old form once nothing uses it. Do not rename or drop a column the running version still reads. Postgres lock hazards: `ALTER TABLE` takes `ACCESS EXCLUSIVE` unless noted. A plain `CREATE INDEX` blocks writes until done; `CONCURRENTLY` does not, but cannot run in a transaction block and leaves an invalid index if it fails (drop it and build again). A migration file with several statements sent as one query runs them "as a single transaction" (the Postgres protocol's implicit transaction block), and most migration runners wrap each file in a transaction, so a `CONCURRENTLY` statement belongs alone in its own file, marked for the runner to run outside a transaction. Add constraints `NOT VALID`, then `VALIDATE CONSTRAINT`, which takes only `SHARE UPDATE EXCLUSIVE`. `SET NOT NULL` scans the table unless a valid `CHECK (col IS NOT NULL)` already proves it. Since Postgres 11, `ADD COLUMN` with a constant default needs no table rewrite. squawk has rules such as `require-concurrent-index-creation`, `constraint-missing-not-valid`, `renaming-column` and `ban-drop-column`. strong_migrations recommends ignoring a column in the app before removing it.
 
 In code: `CREATE INDEX ON orders (user_id);` or `ALTER TABLE users RENAME COLUMN name TO full_name;` in the same deploy as the code change.
 
 Not a defect when: the table is new or empty, or the app is stopped during the migration.
 
+Verified: 2026-12-20 https://www.postgresql.org/docs/current/sql-createindex.html
+Verified: 2026-12-20 https://www.postgresql.org/docs/current/protocol-flow.html
 Verified: 2026-12-20 https://martinfowler.com/bliki/ParallelChange.html
 Verified: 2026-12-20 https://www.postgresql.org/docs/current/sql-altertable.html
 Verified: 2026-12-20 https://www.postgresql.org/docs/current/sql-createindex.html

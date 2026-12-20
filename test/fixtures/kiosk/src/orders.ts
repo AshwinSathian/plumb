@@ -29,7 +29,7 @@ export async function createOrder(request: Request, env: Env, ctx: ExecutionCont
 }
 
 export async function listOrders(url: URL, env: Env): Promise<Response> {
-  const limit = Math.min(Number(url.searchParams.get("limit")) || 20, MAX_PAGE);
+  const limit = Math.max(1, Math.min(Math.trunc(Number(url.searchParams.get("limit"))) || 20, MAX_PAGE));
   const { results } = await env.DB.prepare("SELECT id, stall, total_cents, created_at FROM orders ORDER BY id DESC LIMIT ?").bind(limit).all();
   return Response.json({ data: results });
 }

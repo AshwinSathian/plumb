@@ -11,8 +11,6 @@ CREATE TABLE invoices (
   UNIQUE (org_id, idempotency_key)
 );
 
--- transfers is large in production: build the index without blocking writes, and add the foreign key
--- unvalidated first so the check does not hold a lock while it scans.
-CREATE INDEX CONCURRENTLY transfers_org_created_idx ON transfers (org_id, created_at);
+-- invoices is new, so the foreign key can be added and validated here; the transfers index is in 003.
 ALTER TABLE invoices ADD CONSTRAINT invoices_account_fk FOREIGN KEY (account_id) REFERENCES accounts(id) NOT VALID;
 ALTER TABLE invoices VALIDATE CONSTRAINT invoices_account_fk;

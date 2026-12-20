@@ -34,7 +34,7 @@ export default function mount(router) {
   });
 
   router.get("/v1/transfers", requireAuth, async (req, res) => {
-    const limit = Math.min(Number(req.query.get("limit")) || 20, MAX_PAGE);
+    const limit = Math.max(1, Math.min(Math.trunc(Number(req.query.get("limit"))) || 20, MAX_PAGE));
     const rows = db.prepare("SELECT id, from_id, to_id, amount_cents, created_at FROM transfers WHERE org_id = ? ORDER BY id DESC LIMIT ?").all(req.session.orgId, limit);
     res.json({ data: rows });
   });

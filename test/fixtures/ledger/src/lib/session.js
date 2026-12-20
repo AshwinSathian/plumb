@@ -19,7 +19,7 @@ export function readSession(header) {
   if (!id || !mac) return null;
   const want = Buffer.from(sign(id)), got = Buffer.from(mac);
   if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
-  const row = db.prepare("SELECT user_id, org_id, role, expires_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE id_hash = ?").get(hashId(id));
+  const row = db.prepare("SELECT sessions.user_id, sessions.org_id, users.role, sessions.expires_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE id_hash = ?").get(hashId(id));
   if (!row || row.expires_at < Date.now()) return null;
   return { userId: row.user_id, orgId: row.org_id, role: row.role };
 }

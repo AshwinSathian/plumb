@@ -3,11 +3,11 @@
   "fixture": "ledger",
   "rule": "migration-drop-rename",
   "expect": {
-    "file": "migrations/003_rename.sql"
+    "file": "migrations/004_rename.sql"
   },
   "edits": [
     {
-      "file": "migrations/003_rename.sql",
+      "file": "migrations/004_rename.sql",
       "find": null,
       "replace": "ALTER TABLE accounts RENAME COLUMN name TO display_name;\n"
     }

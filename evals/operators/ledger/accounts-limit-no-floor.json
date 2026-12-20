@@ -1,0 +1,18 @@
+{
+  "id": "accounts-limit-no-floor",
+  "fixture": "ledger",
+  "rule": "limit-no-floor",
+  "expect": {
+    "file": "src/routes/accounts.js",
+    "text": "const limit"
+  },
+  "edits": [
+    {
+      "file": "src/routes/accounts.js",
+      "find": "const limit = Math.max(1, Math.min(Math.trunc(Number(req.query.get(\"limit\"))) || 20, MAX_PAGE));",
+      "replace": "const limit = Math.min(Number(req.query.get(\"limit\")) || 20, MAX_PAGE);"
+    }
+  ],
+  "decoy": "src/routes/transfers.js: the same page size, clamped to 1..MAX_PAGE",
+  "what": "limit=-1 passes the cap, and SQLite reads a negative LIMIT as no limit, so one request lists every account in the org."
+}

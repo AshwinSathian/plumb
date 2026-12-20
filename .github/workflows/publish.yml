@@ -3,7 +3,8 @@ name: Publish to npm
 # Publishes plumb-audit when a GitHub release is published. Authentication is npm trusted
 # publishing (OIDC): no npm token is stored in the repository, and npm attaches provenance.
 # Runs only once the repository variable NPM_TRUSTED is "true", which is set after the
-# trusted publisher is configured on npmjs.com.
+# trusted publisher is configured on npmjs.com. The job runs in the "npm" environment, which only
+# v* tags can deploy to, and the npm trusted publisher is bound to that environment.
 on:
   release:
     types: [published]
@@ -15,6 +16,7 @@ jobs:
   publish:
     name: Publish
     if: vars.NPM_TRUSTED == 'true'
+    environment: npm
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -43,5 +45,7 @@ jobs:
         run: npm test
       - if: steps.check.outputs.skip != 'true'
         run: npm run eval:mutation
+      - if: steps.check.outputs.skip != 'true'
+        run: npm run check:sources
       - if: steps.check.outputs.skip != 'true'
         run: npm publish

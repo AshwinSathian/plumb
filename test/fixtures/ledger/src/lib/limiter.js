@@ -9,7 +9,7 @@ export function rateLimit(max) {
     const now = Date.now();
     for (const [k, b] of buckets) if (b.reset <= now) buckets.delete(k);
     if (buckets.size >= MAX_KEYS) buckets.delete(buckets.keys().next().value);
-    const key = `${req.socket.remoteAddress}|${req.url}`;
+    const key = `${req.socket.remoteAddress}|${req.url.split("?")[0]}`;
     const b = buckets.get(key) || { count: 0, reset: now + WINDOW_MS };
     b.count++;
     buckets.set(key, b);

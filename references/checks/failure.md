@@ -2,6 +2,7 @@
 
 Step 6 of 7. What happens when something fails. Restraint: best-effort side work (telemetry, analytics, cache warming) may swallow its errors when the code says so.
 
+- `failure.main-path-broken` [all] [max Blocker] [Security] [code] The main path of each entry point runs as written: queries the database accepts, values of the shape each callee expects, messages built from the data they are for. Breaks: every call fails or does the wrong thing, and no error-handling check notices. Except: a path documented as unreachable in the deployed configuration. Source: references/failure.md "Main path"
 - `failure.success-on-failure` [all] [max Blocker] [Research] [code] A caught error on a path that changes state is never answered with success. Breaks: callers stop retrying while the data is half-written. Except: best-effort side work, commented as such. Source: references/failure.md "Success on failure"
 - `failure.sentinel-on-failure` [all] [max Blocker] [Research] [code] A failed lookup does not return a plausible default that is then stored or charged. Breaks: a wrong value, such as a rate of 1 or a price of 0, is persisted as if it were real. Except: a default that is only displayed. Source: references/failure.md "Sentinel values"
 - `failure.swallowed-catch` [all] [max Major] [Research] [code] No empty or log-only catch on a path that changes state. Breaks: the failure vanishes and nobody learns the write failed. Except: intentional and commented. Source: references/failure.md "Swallowed errors"

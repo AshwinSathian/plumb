@@ -10,7 +10,7 @@ const accounts = {
 
 export default function mount(router) {
   router.get("/v1/accounts", requireAuth, async (req, res) => {
-    const limit = Math.min(Number(req.query.get("limit")) || 20, MAX_PAGE);
+    const limit = Math.max(1, Math.min(Math.trunc(Number(req.query.get("limit"))) || 20, MAX_PAGE));
     const after = Number(req.query.get("after")) || 0;
     const rows = db.prepare("SELECT id, name, balance_cents FROM accounts WHERE org_id = ? AND id > ? ORDER BY id LIMIT ?").all(req.session.orgId, after, limit + 1);
     const more = rows.length > limit;

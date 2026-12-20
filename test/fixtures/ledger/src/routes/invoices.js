@@ -10,6 +10,8 @@ export default function mount(router) {
     if (!body) return;
     if (!Number.isSafeInteger(body.amount_cents) || body.amount_cents <= 0 || typeof body.email !== "string")
       return res.status(422).json({ error: { code: "invalid", message: "amount_cents and email are required" } });
+    if (!db.prepare("SELECT 1 FROM accounts WHERE id = ? AND org_id = ?").get(Number(body.account), req.session.orgId))
+      return res.status(422).json({ error: { code: "invalid", message: "account is not one of yours" } });
     const id = transaction(() => {
       const inv = db.prepare("INSERT INTO invoices (org_id, account_id, amount_cents, email, idempotency_key, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (org_id, idempotency_key) DO NOTHING").run(req.session.orgId, Number(body.account), body.amount_cents, body.email, key, Date.now());
       if (inv.changes === 0) return null;

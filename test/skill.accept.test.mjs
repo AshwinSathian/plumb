@@ -38,3 +38,12 @@ test("every MCP tool the skill names exists", async () => {
   const mcp = readFileSync(join(ROOT, "lib/mcp.mjs"), "utf8");
   for (const n of ["review_start", "review_step", "review_verify", "review_verdict", "review_report", "source", "lookup", "brief"]) assert.ok(mcp.includes(`name: "${n}"`), n);
 });
+
+test("the npm tarball holds only what the package needs", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const [pack] = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: ROOT, encoding: "utf8" }));
+  const paths = pack.files.map((f) => f.path);
+  const stray = paths.filter((p) => !/^(bin|lib|rules|references)\/|^(SKILL\.md|tools\.lock\.json|LICENSE|README\.md|package\.json)$/.test(p));
+  assert.deepEqual(stray, []);
+  assert.ok(!paths.some((p) => /private|\.plumb\//.test(p)), "private files in the tarball");
+});

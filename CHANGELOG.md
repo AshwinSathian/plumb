@@ -2,6 +2,15 @@
 
 All notable changes to plumb. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.1.0 (2026-12-20)
+
+- New check `failure.main-path-broken` for code that fails on its main path (a query the database rejects, a message built from the wrong field), sourced to CWE-684. In the first eval the model had to file these under unrelated `redteam` checks.
+- New lead rule `limit-no-floor` (`contract.page-size-capped`): a page size capped from above only. SQLite reads a negative `LIMIT` as no limit, and a fraction raises `datatype mismatch`.
+- New lead rule `pg-concurrent-in-tx` (`data.migration-lock`): `CREATE INDEX CONCURRENTLY` in a migration file with other statements, which runs inside a transaction block and fails.
+- Lead rules can require a pattern in the file (`requireFile`).
+- The `ledger` and `kiosk` fixtures no longer carry the real defects the first eval found in them (ambiguous session query, falsy JSON bodies, empty outbox mail, unscoped invoice account, query-string limiter key, unfloored page sizes, concurrent index in a multi-statement migration). 42 operators, all caught; 0 leads on the unmutated fixtures.
+- Publishing runs in a GitHub environment that only `v*` tags can deploy to, and a test keeps the npm tarball to the files the package needs.
+
 ## 1.0.1 (2026-12-20)
 
 - `plumb --version` prints the version instead of the help text.

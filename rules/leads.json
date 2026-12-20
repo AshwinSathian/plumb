@@ -515,6 +515,32 @@
       "unlessFile": "statement_timeout|statementTimeout|query_timeout",
       "problem": "A Postgres pool with no statement or query timeout.",
       "fix": "Set statement_timeout (and lock_timeout) on the pool, the role or each session."
+    },
+    {
+      "id": "limit-no-floor",
+      "check": "contract.page-size-capped",
+      "type": "line",
+      "files": "code",
+      "langs": [
+        "js"
+      ],
+      "match": "Math\\.min\\(\\s*(?:Number|parseInt|parseFloat|\\+)\\s*\\(?[^;,]*\\b(?:limit|take|per_?page|pageSize|page_size|count)\\b",
+      "window": 2,
+      "unless": "Math\\.max\\(|Math\\.trunc|Number\\.isInteger|isSafeInteger|<\\s*1\\b|<=\\s*0\\b|>\\s*0\\b|>=\\s*1\\b|clamp",
+      "problem": "A page size is capped from above only. A negative value passes (SQLite reads a negative LIMIT as no limit), and a fraction can make the query fail.",
+      "fix": "Parse it as an integer and clamp it to 1..max, or answer 422 outside that range."
+    },
+    {
+      "id": "pg-concurrent-in-tx",
+      "check": "data.migration-lock",
+      "type": "line",
+      "files": "sql",
+      "migrationsOnly": true,
+      "match": "(?i)\\b(CREATE\\s+(UNIQUE\\s+)?INDEX|DROP\\s+INDEX|REINDEX\\b.*)\\s+CONCURRENTLY\\b",
+      "requireFile": ";[^;]*\\S[^;]*;",
+      "unlessFile": "(?i)no[ _-]?transaction|transaction\\s*[:=]\\s*false|disable_ddl_transaction|atomic\\s*=\\s*False",
+      "problem": "A CONCURRENTLY statement shares its migration file with other statements, so it runs inside a transaction block and Postgres refuses it.",
+      "fix": "Put it alone in its own migration, marked for the runner to run outside a transaction."
     }
   ]
 }

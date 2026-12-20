@@ -35,7 +35,7 @@ Does a model find more real defects with plumb than without it, and does it inve
    node evals/mutate.mjs --apply ledger --all --out /tmp/ev/m-base/ledger
    cp -R test/fixtures/ledger /tmp/ev/c-skill/ && cp -R test/fixtures/ledger /tmp/ev/c-base/
    ```
-   `--all` on ledger applies 31 of its 33 operators: `partner-jwt-no-alg` and `preview-ssrf` edit lines that `partner-jwt-decode` and `preview-ssrf-direct` already changed, so they are skipped.
+   `--all` on ledger applies 33 of its 35 operators: `partner-jwt-no-alg` and `preview-ssrf` edit lines that `partner-jwt-decode` and `preview-ssrf-direct` already changed, so they are skipped.
 2. Copy plumb without `evals/` to a separate folder, so the skill arm cannot read the operators.
 3. Run four agents with the same model, each in a fresh context, with the prompts below. Arms: skill on mutated, baseline on mutated, skill on control, baseline on control.
 4. Score:
