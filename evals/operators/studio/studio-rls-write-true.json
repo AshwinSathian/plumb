@@ -1,0 +1,18 @@
+{
+  "id": "studio-rls-write-true",
+  "fixture": "studio",
+  "rule": "rls-write-true",
+  "expect": {
+    "file": "supabase/migrations/20261201000000_init.sql",
+    "text": "Delete summaries"
+  },
+  "edits": [
+    {
+      "file": "supabase/migrations/20261201000000_init.sql",
+      "find": "create policy \"Delete own summaries\" on public.summaries for delete to authenticated using ((select auth.uid()) = owner);",
+      "replace": "create policy \"Delete summaries\" on public.summaries for delete to authenticated using (true);"
+    }
+  ],
+  "decoy": "supabase/migrations/20261201000000_init.sql: \"Plans are public\" is select using (true), a deliberate public read",
+  "what": "Any signed-in user can delete every other user's summaries."
+}

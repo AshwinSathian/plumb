@@ -1,0 +1,17 @@
+{
+  "id": "studio-quota-removed",
+  "fixture": "studio",
+  "rule": "paid-call-unmetered",
+  "expect": {
+    "file": "src/app/api/summaries/route.ts"
+  },
+  "edits": [
+    {
+      "file": "src/app/api/summaries/route.ts",
+      "find": "  const { data: allowed, error } = await admin.rpc(\"consume_quota\", { p_owner: user.id });\n  if (error) throw error;\n  if (!allowed) return Response.json({ error: { code: \"quota_exceeded\", message: \"Monthly summaries used up\" } }, { status: 429, headers: { \"Retry-After\": \"86400\" } });\n",
+      "replace": ""
+    }
+  ],
+  "decoy": "src/app/api/summaries/route.ts in the clean fixture: consume_quota charged before the model call",
+  "what": "Any signed-in account, or a script holding one token, makes unlimited paid model calls."
+}

@@ -52,3 +52,12 @@ test("check slugs are unique across steps, so lookup by slug is unambiguous", as
   const slugs = [...loadChecks().byId.keys()].map((k) => k.split(".")[1]);
   assert.deepEqual(slugs.filter((s, i) => slugs.indexOf(s) !== i), []);
 });
+
+test("brief includes checks for platforms the caller names, with no repo to detect them from", async () => {
+  const { brief } = await import("../lib/checks.mjs");
+  assert.match(brief("stripe subscription checkout"), /access\.price-from-server/);
+  assert.match(brief("stripe subscription checkout"), /access\.fulfil-from-webhook/);
+  assert.match(brief("ai summary endpoint"), /access\.paid-call-unmetered/);
+  assert.match(brief("supabase table"), /access\.rls-enabled/);
+  assert.match(brief("durable object"), /effects\.do-key-growth/);
+});

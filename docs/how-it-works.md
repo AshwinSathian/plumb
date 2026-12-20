@@ -51,7 +51,7 @@ Each finding has an impact (Blocker, Major, Minor, Polish), a basis and a proof.
    - `Absent` is a control that should exist and does not. It must list at least two terms searched for; the engine greps for each, outside test directories, and refuses the finding if any is found. Caps at Major.
    - `Proven` cites a measured result (`M3`) or a reproduction. No cap beyond the check's.
 
-After `redteam`, `plumb review verify` hands each Blocker and Major back for a second, skeptical read, ideally by a fresh subagent. The verdict is `confirmed`, `refuted` or `unsure`, with what the reader looked at. A refuted finding leaves the table and is listed with the reason; a Blocker or Major that is unsure or has no verdict is listed under Unverified.
+After `redteam`, `plumb review verify` hands each Blocker and Major back for a second, skeptical read, ideally by a fresh subagent. The verdict is `confirmed`, `refuted` or `unsure`, with what the reader looked at. A refutation must also cite the defence it found, as `where` and `quote`, which the engine checks like a finding's quote: refuting needs a mitigation the reader located, not a doubt. A refuted finding leaves the table and is listed with the reason; a Blocker or Major that is unsure or has no verdict is listed under Unverified.
 
 ## 5. Report
 
@@ -62,12 +62,13 @@ After `redteam`, `plumb review verify` hands each Blocker and Major back for a s
 - trust boundaries, open questions and assumptions from `redteam`;
 - kept-on-purpose entries and rejected leads;
 - a coverage table listing every entry point and which steps read it;
-- checks cleared, checks not checked and why, the tool ledger, the live-probe ledger.
+- checks cleared, checks not checked and why, the tool ledger, the live-probe ledger;
+- **For the owner:** checks marked `[owner]` (spend alerts and caps, a one-step rollback, a timed restore drill) that no repository can answer, with the hosts and paid providers plumb found in the dependencies and config. They are never listed as not checked. A review clears one when the profile records it.
 
-Finding ids are stable across runs: a hash of the check and the quoted line, or of the check and cause. `--baseline old/report.json` marks each finding new, still open or fixed, and `--fail-on new|Blocker|Major|Minor` exits 1 for CI. SARIF results carry `partialFingerprints` so GitHub code scanning tracks them across commits.
+Finding ids are stable across runs: a hash of the check and the quoted line, or of the check and cause. `--baseline old/report.json` marks each finding new, still open or fixed; a baseline finding this run did not report counts as fixed only if the code around it changed (each location stores a hash of the quoted statement and three lines either side), and otherwise is listed as not found again so a missed finding does not read as a fix, and `--fail-on new|Blocker|Major|Minor` exits 1 for CI. SARIF results carry `partialFingerprints` so GitHub code scanning tracks them across commits.
 
 ## Evaluation
 
-The lead rules are tested by mutation. `evals/operators/` holds exact-text edits that plant a known defect into one of two fixtures (`test/fixtures/ledger`, Node HTTP and SQLite; `test/fixtures/kiosk`, Workers, D1 and Durable Objects). `npm run eval:mutation` applies each operator to a fresh copy and checks that a lead for the expected rule lands at the planted line, and that the unmutated fixtures raise none. Zero leads on a fixture does not mean it is free of defects: model reviews have found real ones the rules do not cover (see the results). The operator files are pinned by SHA-256 in `evals/operators.sha256`, so an operator cannot be quietly edited to suit a rule.
+The lead rules are tested by mutation. `evals/operators/` holds exact-text edits that plant a known defect into one of three fixtures (`test/fixtures/ledger`, Node HTTP and SQLite; `test/fixtures/kiosk`, Workers, D1 and Durable Objects; `test/fixtures/studio`, Next.js, Supabase, Stripe and Anthropic with a Vercel cron). `npm run eval:mutation` applies each operator to a fresh copy and checks that a lead for the expected rule lands at the planted line, and that the unmutated fixtures raise none. Zero leads on a fixture does not mean it is free of defects: model reviews have found real ones the rules do not cover (see the results). The operator files are pinned by SHA-256 in `evals/operators.sha256`, so an operator cannot be quietly edited to suit a rule.
 
 Model-in-the-loop results are in [evals/results/](../evals/results/).

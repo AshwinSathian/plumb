@@ -22,7 +22,10 @@ test("verify packets for each Major; a refuted finding leaves the table and is l
   let rep = report(dir);
   assert.match(rep.markdown, /## Unverified\n\n1 Blocker or Major/);
   assert.match(verdict(dir, { id: v.packets[0].id, verdict: "maybe", why: "x" }).text, /must be confirmed/);
-  verdict(dir, { id: v.packets[0].id, verdict: "refuted", why: "config.js is never imported by server.js in this build: read src/server.js:1-12." });
+  const why = "config.js is never imported by server.js in this build: read src/server.js:1-12.";
+  assert.match(verdict(dir, { id: v.packets[0].id, verdict: "refuted", why }).text, /refuted needs "where"/);
+  assert.match(verdict(dir, { id: v.packets[0].id, verdict: "refuted", why, where: "src/server.js:3", quote: "nothing like this line" }).text, /is not at src\/server\.js:3/);
+  assert.match(verdict(dir, { id: v.packets[0].id, verdict: "refuted", why, where: "src/server.js:3", quote: 'import { log } from "./lib/log.js";' }).text, /refuted/);
   rep = report(dir);
   assert.match(rep.markdown, /Refuted on verification/);
   assert.equal(rep.json.findings.length, 0);

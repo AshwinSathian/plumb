@@ -82,9 +82,9 @@ plumb has no adapter yet for vacuum, oasdiff or squawk. Run them alongside it.
 4. **Verify.** Each Blocker and Major goes back for a skeptical second read, ideally by a fresh subagent.
 5. **Report.** Markdown, JSON and SARIF, with `--baseline` to mark findings new, open or fixed and `--fail-on` for CI.
 
-The full description, including the grading rules, is in [docs/how-it-works.md](docs/how-it-works.md). The 77 checks are in [docs/checks.md](docs/checks.md); each cites a reference section with the date and URL it was checked against.
+The full description, including the grading rules, is in [docs/how-it-works.md](docs/how-it-works.md). The 89 checks are in [docs/checks.md](docs/checks.md); each cites a reference section with the date and URL it was checked against.
 
-**Stacks.** Routes are read from Express-style routers (Express, Hono, Fastify, Koa), NestJS decorators, Next.js and SvelteKit file routes, Astro endpoints, FastAPI and Flask decorators, Go `net/http` and routers with `.GET(…)` methods, and Cloudflare Workers `fetch` handlers including dispatch tables. Data checks cover Postgres, SQLite, D1 and Durable Objects; MongoDB has one access check so far.
+**Stacks.** Routes are read from Express-style routers (Express, Hono, Fastify, Koa), NestJS decorators, Next.js and SvelteKit file routes, Astro endpoints, FastAPI and Flask decorators, Go `net/http` and routers with `.GET(…)` methods, and Cloudflare Workers `fetch` handlers including dispatch tables. Data checks cover Postgres, SQLite, D1 and Durable Objects; MongoDB has one access check so far. Supabase migrations are read for tables without row-level security and write policies that are always true; Stripe, Paddle and model SDKs switch on checks for prices taken from the request, fulfilment from the return page instead of the webhook, and model calls with no per-caller quota.
 
 ### Live probes
 
@@ -101,7 +101,7 @@ npx -y plumb-audit@1 review report . --sarif --baseline main-report.json --fail-
 ## How it was tested
 
 - **Engine.** `npm test` runs the catalogue parser, the scanner, the finding validator, the step loop, the MCP server, the tool adapters against recorded gitleaks 8.30.1 and osv-scanner 2.7.1 output, and the live probes against a local fixture service.
-- **Lead rules, by mutation.** 42 operators plant one defect each into one of two fixtures (Node HTTP + SQLite, and Workers + D1 + Durable Objects). Every operator is caught, and the unmutated fixtures raise zero leads. Operators are pinned by SHA-256 so they cannot be edited to suit a rule. See [evals/cases.md](evals/cases.md).
+- **Lead rules, by mutation.** 54 operators plant one defect each into one of three fixtures (Node HTTP + SQLite; Workers + D1 + Durable Objects; Next.js + Supabase + Stripe + Anthropic on Vercel). Every operator is caught, and the unmutated fixtures raise zero leads. Operators are pinned by SHA-256 so they cannot be edited to suit a rule. See [evals/cases.md](evals/cases.md).
 - **Model in the loop.** One run per arm with Claude Sonnet ([full results](evals/results/2026-12-20.md)):
 
 | Arm | Planted defects caught | Cross-file | Tokens | Time |
@@ -110,6 +110,8 @@ npx -y plumb-audit@1 review report . --sarif --baseline main-report.json --fail-
 | Same model, no tool | 30/31 by hand (29 by the scorer) | 7/7 | 86k | 1 min 14 s |
 
 Every finding outside the planted set, in all four runs, was a real defect in the fixture; none was a false positive. On the unmutated fixture the run without plumb found a Blocker (a SQL query that fails on every authenticated request) that the plumb run missed. The plumb runs did the verify pass themselves in one batch, which is weaker than the fresh-subagent check the skill asks for. The [results file](evals/results/2026-12-20.md) lists what plumb did not do better.
+
+The model runs above were made with plumb 1.1. The twelve checks added in 1.2 (Supabase, payments, model calls, deploy paths, error reporting, owner settings) are covered by the mutation eval only; no model run has measured them yet.
 
 ## FAQ
 
@@ -149,10 +151,10 @@ SKILL.md                the rules and the loop, for agents (under 8 KB)
 bin/plumb.mjs           the CLI
 lib/                    inventory, scanner, finding validator, review loop, report, SARIF, tool adapters, live probes, MCP server
 rules/leads.json        line rules that raise leads
-references/checks/      the 77 checks, one line each, by step
+references/checks/      the 89 checks, one line each, by step
 references/             the source sections the checks cite, each with a Verified date and URL
 evals/                  mutation operators and scorer, model-eval instructions and results
-test/                   tests and fixtures (ledger, kiosk, livesvc, recorded tool output)
+test/                   tests and fixtures (ledger, kiosk, studio, livesvc, recorded tool output)
 tools/                  source check, docs/checks.md generator
 ```
 

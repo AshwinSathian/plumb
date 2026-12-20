@@ -1,0 +1,17 @@
+{
+  "id": "studio-webhook-slow",
+  "fixture": "studio",
+  "rule": "webhook-slow-ack",
+  "expect": {
+    "file": "src/app/api/webhooks/stripe/route.ts"
+  },
+  "edits": [
+    {
+      "file": "src/app/api/webhooks/stripe/route.ts",
+      "find": "  const kind = KINDS[event.type];\n",
+      "replace": "  const kind = KINDS[event.type];\n  await fetch(process.env.SALES_SLACK_URL!, { method: \"POST\", body: JSON.stringify({ text: `Stripe: ${event.type}` }), signal: AbortSignal.timeout(8000) });\n"
+    }
+  ],
+  "decoy": "src/app/api/webhooks/stripe/route.ts in the clean fixture: only a signature check and one enqueue before the 2xx",
+  "what": "A slow Slack call holds every Stripe delivery for up to 8 seconds; Stripe times out and redelivers events already handled."
+}

@@ -129,3 +129,16 @@ Not a defect when: a scheduled sweep reconciles storage against the database, or
 
 Verified: 2026-12-20 https://microservices.io/patterns/data/transactional-outbox.html
 Verified: 2026-12-20 https://builder.aws.com/content/3Ev0BENTyBr0XxzRk5FDZzgNYos/making-retries-safe-with-idempotent-apis
+
+## Backups
+
+"No one really wants to make backups; what people really want are restores" (Google SRE book, Data Integrity), and "Prove that data recovery works with regular exercise, or data recovery won't work." What a plan includes varies: Supabase backs up "all Pro, Team, and Enterprise Plan projects on a daily basis", recommends that free projects "regularly export their data", keeps 7 days on Pro, and says "Database backups do not include objects you store via the Storage API". D1 Time Travel restores "overwrite the database in place". AWS lists "Assuming that a backup exists" as an anti-pattern.
+
+This is a plan setting and a drill, not code. Ask the owner which plan they are on, where uploaded files are backed up, and how long the last test restore took. Restore into a new project, never the live one.
+
+Not a defect when: the profile records the plan, the file backup and the date and duration of the last restore drill.
+
+Verified: 2026-12-20 https://sre.google/sre-book/data-integrity/
+Verified: 2026-12-20 https://supabase.com/docs/guides/platform/backups
+Verified: 2026-12-20 https://developers.cloudflare.com/d1/reference/time-travel/
+Verified: 2026-12-20 https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_backing_up_data_periodic_recovery_testing_data.html

@@ -1,0 +1,17 @@
+{
+  "id": "studio-cron-per-job-lookup",
+  "fixture": "studio",
+  "rule": "query-per-item",
+  "expect": {
+    "file": "src/app/api/cron/jobs/route.ts"
+  },
+  "edits": [
+    {
+      "file": "src/app/api/cron/jobs/route.ts",
+      "find": "    const ok = await runJob(job);\n",
+      "replace": "    const { data: owner } = await admin.from(\"profiles\").select(\"plan\").eq(\"id\", job.payload.owner).single();\n    if (owner?.plan === \"free\" && job.kind === \"revoke_plan\") continue;\n    const ok = await runJob(job);\n"
+    }
+  ],
+  "decoy": "src/app/api/cron/jobs/route.ts in the clean fixture: one select for the batch, then one rpc per job (a write, not a lookup)",
+  "what": "Each cron run makes one profile query per job on top of the batch query."
+}

@@ -1,0 +1,22 @@
+{
+  "id": "studio-invite-awaits-email",
+  "fixture": "studio",
+  "rule": "request-awaits-email",
+  "expect": {
+    "file": "src/app/api/invites/route.ts"
+  },
+  "edits": [
+    {
+      "file": "src/app/api/invites/route.ts",
+      "find": "import { admin } from \"@/lib/supabase\";\n",
+      "replace": "import { admin } from \"@/lib/supabase\";\nimport { sendInviteEmail } from \"@/lib/mail\";\n"
+    },
+    {
+      "file": "src/app/api/invites/route.ts",
+      "find": "  const { data: id, error } = await admin.rpc(\"create_invite\", { p_owner: user.id, p_email: body.email.toLowerCase() });\n  if (error) throw error;\n",
+      "replace": "  const { data: row, error } = await admin.from(\"invites\").insert({ team_owner: user.id, email: body.email.toLowerCase() }).select(\"id\").single();\n  if (error) throw error;\n  const id = row.id;\n  await sendInviteEmail(body.email, id, `invite-${id}`);\n"
+    }
+  ],
+  "decoy": "src/app/api/invites/route.ts in the clean fixture: the email is a job written with the invite and sent by the cron drain",
+  "what": "The invite request waits on the mail API; when it is slow or down the request fails after the invite row was written."
+}

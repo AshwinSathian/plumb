@@ -17,13 +17,16 @@ Verified: 2026-12-20 https://developer.mozilla.org/en-US/docs/Web/API/AbortSigna
 
 Retries must be bounded, use exponential backoff and add jitter. Google's SRE book says "Always use randomized exponential backoff when scheduling retries" and "Limit retries per request". Brooker's AWS post finds that un-jittered exponential backoff "is the clear loser". Retry only what can succeed later. AWS says client errors "should not be retried with the same request", and APIs with side effects "aren't safe to retry unless they provide idempotency". Retry at one layer only, because "the retries at each layer multiply -- first three tries, then nine tries".
 
-In code: `while (true) { try { return await call() } catch {} }`, a fixed `sleep(1000)` between attempts, retrying a 400, or retries in both the SDK and the caller.
+Retries are not only loops. In a study of 70 retry incidents across 8 open-source systems, a missing cap on attempts (13 issues) and a missing delay (10) were the commonest policy faults, and "25% of issues deal with asynchronous task re-enqueueing": a job that puts itself back on the queue with no attempt count retries forever.
+
+In code: `while (true) { try { return await call() } catch {} }`, a fixed `sleep(1000)` between attempts, retrying a 400, a consumer that re-enqueues its message on failure with no attempt count, or retries in both the SDK and the caller.
 
 Not a defect when: the operation is idempotent and the loop has a cap, backoff and jitter, and no other layer also retries.
 
 Verified: 2026-12-20 https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
 Verified: 2026-12-20 https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
 Verified: 2026-12-20 https://sre.google/sre-book/addressing-cascading-failures/
+Verified: 2026-12-20 https://doi.org/10.1145/3694715.3695971
 
 ## Idempotency
 
@@ -110,3 +113,19 @@ Not a defect when: names come from a bounded set, or an alarm or job deletes idl
 
 Verified: 2026-12-20 https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/
 Verified: 2026-12-20 https://developers.cloudflare.com/durable-objects/api/alarms/
+
+## Slow work in the request
+
+Work the caller does not need back should run after the response. Next.js's `after` is "useful for tasks and other side effects that should not block the response", but its guide says the callback "is not retried or saved anywhere", so work that must happen belongs in a queue or a job table. Platforms cut long requests off: Vercel returns "a 504 error code (FUNCTION_INVOCATION_TIMEOUT)" past the function's max duration, Cloudflare's `waitUntil()` "can extend execution for up to 30 seconds after the response is sent". Webhook senders are stricter. Stripe: "must quickly return a successful status code (2xx) before any complex logic that could cause a timeout", and handle events "with an asynchronous queue". GitHub wants a 2xx "within 10 seconds", Shopify allows "a five-second timeout for the entire request", Slack "within three seconds". A slow handler is retried, so the work runs again.
+
+In code: `await sendWelcomeEmail(user)` before `return Response.json(...)` in a signup route; `await openai.chat.completions.create(...)` or `await resend.emails.send(...)` inside a webhook handler before it answers.
+
+Not a defect when: the response needs the result (a summary route returns the model's answer); the work is fast and local.
+
+Verified: 2026-12-20 https://nextjs.org/docs/app/api-reference/functions/after
+Verified: 2026-12-20 https://nextjs.org/docs/app/guides/background-jobs
+Verified: 2026-12-20 https://vercel.com/docs/functions/limitations
+Verified: 2026-12-20 https://developers.cloudflare.com/workers/platform/limits/
+Verified: 2026-12-20 https://docs.stripe.com/webhooks
+Verified: 2026-12-20 https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks
+Verified: 2026-12-20 https://shopify.dev/docs/apps/build/webhooks/subscribe/https

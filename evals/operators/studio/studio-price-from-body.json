@@ -1,0 +1,22 @@
+{
+  "id": "studio-price-from-body",
+  "fixture": "studio",
+  "rule": "price-from-body",
+  "expect": {
+    "file": "src/app/api/checkout/route.ts"
+  },
+  "edits": [
+    {
+      "file": "src/app/api/checkout/route.ts",
+      "find": "(await request.json()) as { plan?: string };",
+      "replace": "(await request.json()) as { plan?: string; amount_cents?: number };"
+    },
+    {
+      "file": "src/app/api/checkout/route.ts",
+      "find": "      line_items: [{ price, quantity: 1 }],",
+      "replace": "      line_items: [{ price_data: { currency: \"usd\", unit_amount: body.amount_cents, recurring: { interval: \"month\" }, product_data: { name: String(body.plan) } }, quantity: 1 }],"
+    }
+  ],
+  "decoy": "src/app/api/checkout/route.ts in the clean fixture: price: PRICES[plan] from a server-side table",
+  "what": "A caller sends amount_cents: 1 and subscribes to the pro plan for one cent a month."
+}

@@ -1,0 +1,17 @@
+{
+  "id": "transfers-name-per-row",
+  "fixture": "ledger",
+  "rule": "query-per-item",
+  "expect": {
+    "file": "src/routes/transfers.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/transfers.js",
+      "find": "    res.json({ data: rows });",
+      "replace": "    for (const row of rows) {\n      row.from_name = db.prepare(\"SELECT name FROM accounts WHERE id = ? AND org_id = ?\").get(row.from_id, req.session.orgId)?.name;\n    }\n    res.json({ data: rows });"
+    }
+  ],
+  "decoy": "src/jobs/outbox.js: a loop that updates each row it sends (a write per item, no lookup); kiosk src/orders.ts: one IN query per chunk of ids",
+  "what": "The transfer list runs one account lookup per row: 100 rows cost 101 queries."
+}

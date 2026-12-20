@@ -46,8 +46,9 @@ test("each step's packet lists that step's checks and the submit shape", async (
   for (const name of STEPS.slice(1)) {
     const p = current(dir);
     assert.match(p, new RegExp(`step ${STEPS.indexOf(name) + 1} of 7: ${name}`));
-    const ids = [...all.byId.values()].filter((c) => c.step === name && (c.targets.includes("all") || c.targets.some((x) => ["http", "node", "postgres", "sqlite", "openapi"].includes(x))) && !c.needs.includes("scale")).map((c) => c.id);
+    const ids = [...all.byId.values()].filter((c) => c.step === name && (c.targets.includes("all") || c.targets.some((x) => ["http", "node", "postgres", "sqlite", "openapi"].includes(x))) && !c.needs.includes("scale") && !c.needs.includes("owner")).map((c) => c.id);
     for (const id of ids) assert.ok(p.includes(id), `${name} packet lacks ${id}`);
+    for (const c of all.byId.values()) if (c.step === name && c.needs.includes("owner")) assert.ok(!p.includes(c.id), `${name} packet lists owner check ${c.id}`);
     assert.match(p, /Submit: plumb review step/);
     step(dir, name === "redteam" ? { summary: "A small money-moving API with an outbox for email and one public webhook." } : {});
   }

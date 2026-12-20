@@ -99,3 +99,18 @@ Not a defect when: the cached promise is cleared on rejection (`conn = null` in 
 Verified: 2026-12-20 https://www.mongodb.com/docs/drivers/node/current/connect/mongoclient/
 Verified: 2026-12-20 https://mongoosejs.com/docs/connections.html
 Verified: 2026-12-20 https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise
+
+## Error reporting
+
+Logs wait to be read; a reporter sends the error to someone. OWASP Top 10:2025 A09 (Security Logging & Alerting Failures) counts "Warnings and errors generate no, inadequate, or unclear log messages" and "Appropriate alerting thresholds and response escalation processes are not in place or effective" as failures. Next.js has `onRequestError` in `instrumentation.ts` "to track server errors to any custom observability provider". Error reports carry request data, so scrub it first; Sentry's `beforeSend` hooks "can be used to modify event data to remove sensitive information".
+
+Node prints the stack and exits with code 1 on an uncaught exception by default, and warns: "It is not safe to resume normal operation after 'uncaughtException'." An unhandled rejection is raised as an uncaught exception. A handler that logs and carries on keeps a process alive in an unknown state; report, then exit and let the supervisor restart it.
+
+In code: no reporter dependency, no `onRequestError`, no error middleware that forwards to one; `process.on("uncaughtException", (e) => console.error(e))` with no `process.exit`.
+
+Not a defect when: the platform's log drain alerts on errors and the profile names it.
+
+Verified: 2026-12-20 https://top10.owasp.org/2025/A09_2025-Security_Logging_and_Alerting_Failures/
+Verified: 2026-12-20 https://nextjs.org/docs/app/api-reference/file-conventions/instrumentation
+Verified: 2026-12-20 https://docs.sentry.io/platforms/javascript/guides/node/data-management/sensitive-data/
+Verified: 2026-12-20 https://nodejs.org/api/process.html

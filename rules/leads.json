@@ -255,7 +255,8 @@
       },
       "regionLacks": "view_count|views\\s*[+=]|hits\\s*[+=]|lastSeen|last_seen|touch|audit",
       "problem": "A GET handler writes state.",
-      "fix": "Move the change to POST, PUT, PATCH or DELETE; keep GET free of side effects."
+      "fix": "Move the change to POST, PUT, PATCH or DELETE; keep GET free of side effects.",
+      "unlessFile": "CRON_SECRET|x-vercel-cron"
     },
     {
       "id": "upload-in-memory",
@@ -541,6 +542,147 @@
       "unlessFile": "(?i)no[ _-]?transaction|transaction\\s*[:=]\\s*false|disable_ddl_transaction|atomic\\s*=\\s*False",
       "problem": "A CONCURRENTLY statement shares its migration file with other statements, so it runs inside a transaction block and Postgres refuses it.",
       "fix": "Put it alone in its own migration, marked for the runner to run outside a transaction."
+    },
+    {
+      "id": "query-per-item",
+      "check": "data.n-plus-one",
+      "type": "line",
+      "files": "code",
+      "match": "\\bfor\\s*(?:await\\s*)?\\(\\s*(?:const|let|var)\\s+[^\\s;=()][^;=()]{0,80}?\\s+of\\b|\\.(?:map|forEach)\\(\\s*async\\b|^\\s*(?:async\\s+)?for\\s+\\w+\\s+in\\s+[\\w.]+\\s*:\\s*$",
+      "window": 8,
+      "requireWindow": "(?i)\\n[\\s\\S]*(?:\\bSELECT\\s[^;\\n]*\\bWHERE\\b|\\.find(?:One|Unique|First|Many|ById)\\w*\\s*\\(|\\.(?:filter_by|get_object_or_404)\\s*\\(|\\.from\\([^)]*\\)\\s*\\.select\\()",
+      "unless": "(?i)\\bIN\\s*\\(|\\binArray\\(|=\\s*ANY\\s*\\(",
+      "problem": "A query inside a loop over a result set: one round trip per item.",
+      "fix": "Fetch the related rows in one query (a join, an include, or WHERE id IN (...) keyed by the parent ids) and match them up in memory."
+    },
+    {
+      "id": "rls-not-enabled",
+      "check": "access.rls-enabled",
+      "type": "line",
+      "files": "sql",
+      "migrationsOnly": true,
+      "targets": [
+        "supabase"
+      ],
+      "match": "(?i)^\\s*create\\s+table\\s+(?:if\\s+not\\s+exists\\s+)?(?:public\\.)?\"?(\\w+)\"?\\s*\\(",
+      "unlessCorpus": "(?i)alter\\s+table\\s+(?:if\\s+exists\\s+)?(?:only\\s+)?(?:public\\.)?\"?$1\"?\\s+enable\\s+row\\s+level\\s+security",
+      "problem": "A table in the public schema with no migration that enables row-level security: anyone with the publishable key can read and write it through the REST API.",
+      "fix": "Add alter table public.<name> enable row level security, then policies that name the caller (auth.uid())."
+    },
+    {
+      "id": "rls-write-true",
+      "check": "access.rls-enabled",
+      "type": "line",
+      "files": "sql",
+      "migrationsOnly": true,
+      "targets": [
+        "supabase"
+      ],
+      "match": "(?i)\\bcreate\\s+policy\\b",
+      "window": 4,
+      "requireWindow": "(?i)^[^;]*\\bfor\\s+(insert|update|delete|all)\\b[^;]*\\b(using|with\\s+check)\\s*\\(\\s*true\\s*\\)",
+      "problem": "A write policy that is always true: every role it applies to can insert, change or delete any row.",
+      "fix": "Compare the row to the caller, such as using ((select auth.uid()) = owner) and the same in with check."
+    },
+    {
+      "id": "secret-public-env",
+      "check": "access.secret-to-client",
+      "type": "line",
+      "files": "any",
+      "match": "\\b(?:NEXT_PUBLIC|VITE|EXPO_PUBLIC|REACT_APP|NUXT_PUBLIC|GATSBY|PUBLIC)_[A-Z0-9_]*(?:SERVICE_ROLE|SECRET|PRIVATE_KEY|DATABASE_URL|DB_URL|PASSWORD|SK_LIVE|(?:OPENAI|ANTHROPIC|GEMINI)[A-Z0-9_]*KEY)[A-Z0-9_]*\\b",
+      "problem": "A secret behind a browser-exposed prefix: the bundler copies it into the JavaScript every visitor downloads.",
+      "fix": "Drop the public prefix, read the key only in server code, and rotate it: it has already shipped."
+    },
+    {
+      "id": "paid-call-unmetered",
+      "check": "access.paid-call-unmetered",
+      "type": "entry",
+      "kinds": [
+        "route",
+        "action",
+        "webhook"
+      ],
+      "regionHasRe": "\\.(?:messages|chat\\.completions|completions|responses)\\.(?:create|stream)\\s*\\(|\\b(?:generateText|streamText|generateObject|streamObject)\\s*\\(|\\.generateContent\\s*\\(",
+      "regionLacks": "(?i)quota|rate_?limit|limiter|throttle|credits?\\b|budget|consume|allowance",
+      "problem": "A request path calls a paid model API with no per-caller quota or limiter in the handler.",
+      "fix": "Require a signed-in caller, charge a per-caller quota atomically before the call, bound the input, and cap output tokens and tool steps."
+    },
+    {
+      "id": "price-from-body",
+      "check": "access.price-from-server",
+      "type": "line",
+      "files": "code",
+      "match": "\\b(?:unit_amount|amount|amount_cents|price|total|status|payment_status|paid|isPaid)\\s*:\\s*(?:Number\\(|parseInt\\(|parseFloat\\(|Math\\.round\\()?\\s*(?:req\\.body|request\\.body|body|input|payload|params|json)\\.\\w+",
+      "requireFile": "(?i)\\bstripe\\b|checkout\\.sessions|paymentIntents|paddle|razorpay|lemonsqueezy",
+      "problem": "A price, amount or paid status for a purchase taken from the request.",
+      "fix": "Look the price up on the server (a Price id per plan), and read paid status from the provider."
+    },
+    {
+      "id": "fulfil-from-redirect",
+      "check": "access.fulfil-from-webhook",
+      "type": "entry",
+      "kinds": [
+        "route",
+        "action"
+      ],
+      "regionHasRe": "checkout\\.sessions\\.retrieve\\(|paymentIntents\\.retrieve\\(|session_id|CHECKOUT_SESSION_ID",
+      "thenRe": "(?i)\\.(update|upsert|insert)\\s*\\(|\\bUPDATE\\s+\\w+\\s+SET\\b|\\.rpc\\(",
+      "unlessRepo": "checkout\\.session\\.completed|payment_intent\\.succeeded|invoice\\.paid|invoice\\.payment_succeeded",
+      "problem": "Paid access is granted from the checkout return page, and no webhook in the repo handles the completed payment.",
+      "fix": "Fulfil from a verified webhook for checkout.session.completed (checking payment_status), through one idempotent function the return page may also call."
+    },
+    {
+      "id": "webhook-slow-ack",
+      "check": "effects.slow-work-in-request",
+      "type": "entry",
+      "kinds": [
+        "webhook"
+      ],
+      "regionHasRe": "\\bawait\\s+[^;]*?\\b(?:fetch|send\\w*|deliver\\w*|emails\\.send|sendMail|generateText|streamText|sharp)\\s*\\(|\\bawait\\s+[^;]*\\.(?:messages|chat\\.completions|completions|responses)\\.create\\s*\\(",
+      "problem": "A webhook handler waits on an email, a model call or another API before it answers; the sender times out and retries.",
+      "fix": "Record the event (deduped by its id) and answer 2xx; do the slow work in a queue or job the event created."
+    },
+    {
+      "id": "request-awaits-email",
+      "check": "effects.slow-work-in-request",
+      "type": "entry",
+      "kinds": [
+        "route",
+        "action"
+      ],
+      "methods": [
+        "POST",
+        "PUT",
+        "PATCH",
+        "ANY"
+      ],
+      "regionHasRe": "\\bawait\\s+[^;]*?\\b(?:send\\w*(?:Email|Mail|Invite|Welcome)\\w*|emails\\.send|sendMail|resend\\.\\w+\\.send)\\s*\\(",
+      "problem": "A request waits for an email to send before it answers: the user waits, and a slow or failed send fails the request.",
+      "fix": "Write the email as a job in the same transaction as the change, answer, and send from a worker that retries."
+    },
+    {
+      "id": "destructive-db-command",
+      "check": "surface.prod-data-reachable",
+      "type": "line",
+      "files": "ops",
+      "match": "(?i)\\bprisma\\s+migrate\\s+(?:dev|reset)\\b|\\bprisma\\s+db\\s+push\\b|--accept-data-loss|drizzle-kit\\s+push\\b[^\\n]*--force|\\bsupabase\\s+db\\s+reset\\b[^\\n]*--(?:remote|linked|db-url)|DISABLE_DATABASE_ENVIRONMENT_CHECK|manage\\.py\\s+flush\\b|\\b(?:rails|rake)\\s+db:(?:drop|reset|schema:load)\\b",
+      "unlessLine": "^\\s*\"(?:dev|test|db:[\\w:-]+|local[\\w:-]*|reset[\\w:-]*|seed[\\w:-]*)\"\\s*:",
+      "problem": "A deploy path runs a command that resets the database or accepts data loss.",
+      "fix": "Deploy migrations with the non-destructive command (prisma migrate deploy, supabase db push, drizzle-kit migrate), and keep resets to local or throwaway databases."
+    },
+    {
+      "id": "crash-resumed",
+      "check": "failure.resume-after-crash",
+      "type": "line",
+      "files": "code",
+      "langs": [
+        "js"
+      ],
+      "match": "process\\.on\\(\\s*['\"](?:uncaughtException|unhandledRejection)['\"]",
+      "window": 6,
+      "unless": "process\\.exit|exitCode|process\\.kill|\\bthrow\\b",
+      "problem": "An uncaughtException or unhandledRejection handler that does not exit: the process keeps serving in an unknown state.",
+      "fix": "Report the error, then process.exit(1) and let the supervisor restart the process."
     }
   ]
 }

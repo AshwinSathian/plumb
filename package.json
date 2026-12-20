@@ -1,6 +1,6 @@
 {
   "name": "plumb-audit",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Evidence-graded API and backend review for coding agents. Builds an inventory of routes, guards and effects, hands the model one step at a time, checks every finding against the code and grades it by source and proof. Zero dependencies.",
   "keywords": [
     "api",

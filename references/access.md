@@ -178,3 +178,64 @@ Not a defect when: auth uses a bearer header and not cookies, or a CSRF middlewa
 
 Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
 Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
+
+## Row-level security
+
+Supabase serves tables in exposed schemas over a REST API that the browser calls with the publishable key. Its docs: "A table in an exposed schema without RLS is readable and writable by any role with a grant on it. Enable RLS on every table in an exposed schema." Once RLS is on, "no data is accessible through the API when using a publishable key, until you create policies". A policy of `using (true)` on a write lets anyone write; Supabase's own linter (splinter lint 0024) flags write policies that are always true and leaves `select ... using (true)` alone as deliberate public read. The exposure is real: the reporter of CVE-2025-48757 found 303 exposed endpoints across 170 of 1,645 apps built with one AI app builder.
+
+In code: `create table public.notes (...)` in `supabase/migrations/` with no `alter table public.notes enable row level security`; `create policy "anyone" on orders for update using (true)`.
+
+Not a defect when: the table is in a schema the API does not expose, or the migration revokes the API roles' grants on it. Tables created in the dashboard are invisible to the repo: say so in `assumptions`.
+
+Verified: 2026-12-20 https://supabase.com/docs/guides/database/postgres/row-level-security
+Verified: 2026-12-20 https://github.com/supabase/splinter
+Verified: 2026-12-20 https://mattpalmer.io/posts/statement-on-CVE-2025-48757/
+
+## Browser-exposed keys
+
+Frameworks copy variables with a public prefix into the JavaScript they send to the browser. Next.js: a `NEXT_PUBLIC_` variable "will be inlined into any JavaScript sent to the browser". Vite: "Variables prefixed with VITE_ will be exposed in client-side source code after Vite bundling" and "VITE_* variables should not contain sensitive information such as API keys." Supabase: "A secret key bypasses every Row Level Security policy you have. Never put one in a browser, a shipped application, or source control." Escape's scan of apps built with AI app builders found "Tokens such as Supabase service keys were often trivially retrievable from frontend bundles".
+
+In code: `NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY`, `VITE_OPENAI_API_KEY`, `EXPO_PUBLIC_STRIPE_SECRET_KEY`, `NEXT_PUBLIC_DATABASE_URL`.
+
+Not a defect when: the key is made to be public: Supabase publishable (`sb_publishable_`) and legacy anon keys, Stripe publishable keys (`pk_`), Firebase web config.
+
+Verified: 2026-12-20 https://nextjs.org/docs/app/guides/environment-variables
+Verified: 2026-12-20 https://vite.dev/guide/env-and-mode
+Verified: 2026-12-20 https://supabase.com/docs/guides/getting-started/api-keys
+Verified: 2026-12-20 https://escape.tech/blog/methodology-how-we-discovered-vulnerabilities-apps-built-with-vibe-coding/
+
+## Paid calls
+
+A route that calls a model API spends money on every request. OWASP LLM10:2025 (Unbounded Consumption) calls the attack Denial of Wallet and says to "Apply rate limiting and user quotas to restrict the number of requests a single source entity can make in a given time period" and to "ensure that inputs do not exceed reasonable size limits". Output is capped by the request itself: Anthropic's Messages API requires `max_tokens`; OpenAI's Responses API takes an optional `max_output_tokens` (null when unset), so a call without it can run to the model's limit. An agent loop that calls tools needs a step cap (`maxSteps`, `stopWhen`, a counter) or it can loop until the provider stops it. OpenAI's rate-limit guide suggests you "set a usage limit for individual users within a specified time frame".
+
+In code: `export async function POST(req) { const { prompt } = await req.json(); return openai.chat.completions.create({ model, messages: [{ role: "user", content: prompt }] }) }` with no caller check, no quota, no length check.
+
+Not a defect when: a gateway in front enforces per-caller budgets and the profile names it; the route is internal and only called by a job with its own budget.
+
+Verified: 2026-12-20 https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/
+Verified: 2026-12-20 https://platform.claude.com/docs/en/api/messages
+Verified: 2026-12-20 https://developers.openai.com/api/docs/guides/rate-limits
+Verified: 2026-12-20 https://developers.openai.com/api/reference/resources/responses/methods/create
+
+## Prices
+
+The server decides what a purchase costs and whether it was paid. OWASP API6:2023 (Unrestricted Access to Sensitive Business Flows) covers flows such as buying that are safe one call at a time but abused when automated; a price taken from the request is the cheapest form of that abuse. The reporter of CVE-2025-48757 describes a crafted request that inserted a paid record directly, "thereby bypassing the Stripe integration". With Stripe Checkout, send a server-side Price id (`price: PRICES[plan]`), not `price_data.unit_amount` from the body; read the paid status from the webhook or the Checkout Session, not from the client.
+
+In code: `unit_amount: body.amount`, `amount: req.body.total`, `status: body.status` written to an orders table, `isPaid: input.paid`.
+
+Not a defect when: the payer chooses the amount by design (a donation, a tip) and the server bounds it.
+
+Verified: 2026-12-20 https://owasp.org/API-Security/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/
+Verified: 2026-12-20 https://mattpalmer.io/posts/statement-on-CVE-2025-48757/
+Verified: 2026-12-20 https://docs.stripe.com/checkout/fulfillment
+
+## Fulfilment
+
+Stripe: "You can't rely on triggering fulfilment only from your checkout landing page, because it's not guaranteed customers visit that page." Webhooks are required. The fulfilment function "might be called multiple times, possibly concurrently, for the same Checkout Session", so it must check `payment_status` and record that fulfilment happened. Stripe still recommends also fulfilling from the landing page, through the same function, because "webhooks can sometimes be delayed". Stripe retries an unacknowledged event "for up to three days with an exponential backoff in live mode", and "doesn't guarantee the delivery of events in the order that they're generated", so the handler must cope with both. Renewals, failed payments and cancellations arrive only as webhooks.
+
+In code: a `/checkout/success` route that calls `stripe.checkout.sessions.retrieve(id)` and sets `plan = 'pro'`, with no webhook handler for `checkout.session.completed` anywhere in the repo.
+
+Not a defect when: the landing page and the webhook both call one idempotent fulfilment function.
+
+Verified: 2026-12-20 https://docs.stripe.com/checkout/fulfillment
+Verified: 2026-12-20 https://docs.stripe.com/webhooks

@@ -41,3 +41,39 @@ OWASP Top 10:2025 lists A03:2025 Software Supply Chain Failures; the category "h
 Verified: 2026-12-20 https://top10.owasp.org/2025/A03_2025-Software_Supply_Chain_Failures/
 Verified: 2026-12-20 https://google.github.io/osv-scanner/
 Verified: 2026-12-20 https://google.github.io/osv-scanner/usage/offline-mode/
+
+## Production data
+
+A deploy path should never be able to destroy production data. Prisma says "migrate dev is a development command and should never be used in a production environment"; `migrate reset` "Drops the database/schema if possible", and production applies migrations with `migrate deploy`. Drizzle's `push --force` will "auto-accept all data-loss statements" (Drizzle otherwise endorses `push` in production, so plain `push` is not a finding). The Supabase CLI says `db reset --remote` "is destructive: it erases all data in the linked remote database. Only run it against throwaway dev or staging projects". CLI v3 renamed `--linked` and `--db-url` to `--remote`; the old flags still work.
+
+In code: `"build": "prisma migrate reset --force && next build"`, `npx prisma db push --accept-data-loss` in a workflow, `drizzle-kit push --force` in a Dockerfile, `supabase db reset --linked` in CI, `DISABLE_DATABASE_ENVIRONMENT_CHECK=1` in a deploy script.
+
+Not a defect when: the job runs against a database created for the job (a test container, a preview branch) and the configuration shows it. A `db:reset` script a developer runs by hand against the local stack is not a deploy path.
+
+Verified: 2026-12-20 https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production
+Verified: 2026-12-20 https://orm.drizzle.team/docs/drizzle-kit-push
+Verified: 2026-12-20 https://supabase.com/docs/guides/local-development/cli-workflows
+
+## Spend limits
+
+OWASP API4:2023 lists "Third-party service providers' spending limit" among the limits an API must set, and says to "Configure spending limits for all service providers/API integrations. When setting spending limits is not possible, billing alerts should be configured". OWASP LLM10:2025 names Denial of Wallet: "attackers exploit the cost-per-use model of cloud-based AI services". A budget is not a cap: Vercel says "Setting a budget does not stop usage on its own" until you turn on pausing production deployments, and AWS Budgets notifications can arrive after the spend. Anthropic lets an organisation "set your own spend limit below your tier's cap".
+
+This is a setting in each provider's console, not in the repo. plumb lists the providers it found (from dependencies and config files) so the owner can open each one.
+
+Not a defect when: the provider has no billing exposure (a fixed-price plan) or the profile records the alert and the cap.
+
+Verified: 2026-12-20 https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption/
+Verified: 2026-12-20 https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/
+Verified: 2026-12-20 https://vercel.com/docs/spend-management
+Verified: 2026-12-20 https://platform.claude.com/docs/en/api/rate-limits
+
+## Rollback
+
+A rollback puts the previous build back live; it does not undo what that deploy changed outside the code. Vercel's Instant Rollback "won't update environment variables if you change them in the project settings", and its checklist reminds you of "the changing behavior of external APIs, databases, and CMSes". Cloudflare says "Resources connected to your Worker will not be changed during a rollback", and blocks a rollback when a bound resource no longer exists. So the code being rolled back to must still work against the schema the bad deploy left behind, which is what `data.migration-expand-contract` checks in the repo.
+
+This is a platform setting and a habit, not code. Ask the owner whether they know where the rollback is and have used it.
+
+Not a defect when: the profile records the rollback path and the last time it was exercised.
+
+Verified: 2026-12-20 https://vercel.com/docs/instant-rollback
+Verified: 2026-12-20 https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/

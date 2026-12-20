@@ -2,6 +2,18 @@
 
 All notable changes to plumb. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.2.0 (2026-12-20)
+
+- Twelve new checks, nine with lead rules. Supabase: `access.rls-enabled` (a table in an exposed schema without row-level security, or a write policy that is always true). Keys: `access.secret-to-client` (a secret behind `NEXT_PUBLIC_`, `VITE_` and similar prefixes). Payments: `access.price-from-server` (an amount or paid status taken from the request), `access.fulfil-from-webhook` (access granted from the return page with no webhook handling the payment). Model APIs: `access.paid-call-unmetered` (no per-caller quota on a route that calls a paid model). `effects.slow-work-in-request` (a webhook or request waiting on email, model or third-party calls before it answers). `surface.prod-data-reachable` (a deploy script or CI job that resets the database or accepts data loss). `failure.errors-unreported` and `failure.resume-after-crash`.
+- Owner checks: `surface.spend-cap`, `surface.rollback-ready` and `data.restore-drill` cover settings no repository shows. The report lists them in a "For the owner" section with the hosts and paid providers found in the dependencies and config, instead of as not checked.
+- New lead `query-per-item` for `data.n-plus-one`: a query inside a loop over a result set, including Supabase `.from().select()`.
+- A refuted verdict must cite the defence it found (`where` and `quote`), checked like a finding's quote.
+- `--baseline`: a finding missing from this run counts as fixed only if the code around it changed. If the quoted statement and the lines around it are unchanged, it is listed as not found again.
+- Model and payment SDK calls (`messages.create`, `chat.completions.create`, `stripe.*.create`) count as outbound calls, not database writes. Before, a route that saved a model's answer raised a false `multi-write-no-tx` lead.
+- `get-writes` no longer fires on cron routes that check `CRON_SECRET`: Vercel Cron calls its path with GET.
+- `plumb brief` considers every target, so briefs for Workers, Durable Objects, Supabase, payments and model APIs include their own checks.
+- New targets `supabase`, `payments` and `llm`; a third fixture, `studio` (Next.js, Supabase, Stripe, Anthropic, Vercel cron). 54 operators, all caught; 0 leads on the unmutated fixtures.
+
 ## 1.1.0 (2026-12-20)
 
 - New check `failure.main-path-broken` for code that fails on its main path (a query the database rejects, a message built from the wrong field), sourced to CWE-684. In the first eval the model had to file these under unrelated `redteam` checks.

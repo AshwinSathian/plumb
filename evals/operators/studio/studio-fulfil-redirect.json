@@ -1,0 +1,28 @@
+{
+  "id": "studio-fulfil-redirect",
+  "fixture": "studio",
+  "rule": "fulfil-from-redirect",
+  "expect": {
+    "file": "src/app/api/billing/confirm/route.ts"
+  },
+  "edits": [
+    {
+      "file": "src/app/api/webhooks/stripe/route.ts",
+      "find": "  \"checkout.session.completed\": \"grant_plan\",\n",
+      "replace": ""
+    },
+    {
+      "file": "src/app/api/webhooks/stripe/route.ts",
+      "find": "  if (event.type === \"checkout.session.completed\" && object.payment_status !== \"paid\") return Response.json({ received: true });\n",
+      "replace": ""
+    },
+    {
+      "file": "src/app/api/billing/confirm/route.ts",
+      "find": null,
+      "replace": "import { requireUser, unauthorized } from \"@/lib/auth\";\nimport { stripe } from \"@/lib/stripe\";\nimport { admin } from \"@/lib/supabase\";\n\n// The thanks page calls this with the session id Stripe put in the success URL.\nexport async function POST(request: Request) {\n  const user = await requireUser(request);\n  if (!user) return unauthorized();\n  const { session_id } = (await request.json()) as { session_id: string };\n  const session = await stripe.checkout.sessions.retrieve(session_id);\n  if (session.client_reference_id !== user.id || session.payment_status !== \"paid\") return Response.json({ error: { code: \"not_paid\", message: \"Not paid\" } }, { status: 402 });\n  const { error } = await admin.rpc(\"set_plan\", { p_customer: session.customer, p_owner: user.id, p_plan: \"pro\" });\n  if (error) throw error;\n  return Response.json({ plan: \"pro\" });\n}\n"
+    }
+  ],
+  "decoy": "src/app/api/webhooks/stripe/route.ts in the clean fixture: checkout.session.completed becomes a deduped grant_plan job",
+  "what": "A customer who pays and closes the tab before the thanks page loads is never upgraded.",
+  "cross": true
+}

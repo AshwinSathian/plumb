@@ -36,7 +36,7 @@ After editing, run `npm run check:sources` and `node tools/gen-checks.mjs` (CI f
 
 ## Changing a lead rule
 
-Lead rules live in `rules/leads.json`. Two fixtures keep them honest: `test/fixtures/ledger` (Node HTTP + SQLite) and `test/fixtures/kiosk` (Workers + D1 + Durable Objects) are written to be clean, and must raise zero leads. Each rule has at least one operator in `evals/operators/<fixture>/` that plants the defect with an exact-text edit; the rule must catch it.
+Lead rules live in `rules/leads.json`. Three fixtures keep them honest: `test/fixtures/ledger` (Node HTTP + SQLite), `test/fixtures/kiosk` (Workers + D1 + Durable Objects) and `test/fixtures/studio` (Next.js + Supabase + Stripe + Anthropic) are written to be clean, and must raise zero leads. Each rule has at least one operator in `evals/operators/<fixture>/` that plants the defect with an exact-text edit; the rule must catch it.
 
 1. Add or change the rule.
 2. Add an operator for it (see the existing files for the shape) and run `node evals/mutate.mjs --pin`.

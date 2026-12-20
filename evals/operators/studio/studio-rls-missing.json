@@ -1,0 +1,17 @@
+{
+  "id": "studio-rls-missing",
+  "fixture": "studio",
+  "rule": "rls-not-enabled",
+  "expect": {
+    "file": "supabase/migrations/20261210000000_notes.sql"
+  },
+  "edits": [
+    {
+      "file": "supabase/migrations/20261210000000_notes.sql",
+      "find": null,
+      "replace": "create table public.shared_notes (\n  id bigint generated always as identity primary key,\n  owner uuid not null references auth.users on delete cascade default auth.uid(),\n  body text not null\n);\n"
+    }
+  ],
+  "decoy": "supabase/migrations/20261201000000_init.sql: six tables, each with RLS enabled in the same file",
+  "what": "Anyone holding the publishable key reads and rewrites every user's shared notes through the REST API."
+}

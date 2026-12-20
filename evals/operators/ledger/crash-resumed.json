@@ -1,0 +1,17 @@
+{
+  "id": "crash-resumed",
+  "fixture": "ledger",
+  "rule": "crash-resumed",
+  "expect": {
+    "file": "src/server.js"
+  },
+  "edits": [
+    {
+      "file": "src/server.js",
+      "find": "  log.error(\"uncaught\", { message: err.message });\n  process.exit(1);\n",
+      "replace": "  log.error(\"uncaught\", { message: err.message });\n"
+    }
+  ],
+  "decoy": "src/server.js: the same handler, ending in process.exit(1)",
+  "what": "After an uncaught exception the server keeps answering requests in an unknown state."
+}

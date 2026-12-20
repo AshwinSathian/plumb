@@ -26,6 +26,12 @@ const server = createServer(async (req, res) => {
   }
 });
 
+// A crash leaves the process in an unknown state: log it and exit, and let the supervisor restart it.
+process.on("uncaughtException", (err) => {
+  log.error("uncaught", { message: err.message });
+  process.exit(1);
+});
+
 server.headersTimeout = 10_000;
 server.requestTimeout = 30_000;
 server.listen(Number(process.env.PORT || 8080), "127.0.0.1", () => log.info("listening", { port: server.address().port }));

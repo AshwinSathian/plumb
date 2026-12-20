@@ -1,0 +1,17 @@
+{
+  "id": "studio-deploy-reset",
+  "fixture": "studio",
+  "rule": "destructive-db-command",
+  "expect": {
+    "file": ".github/workflows/deploy.yml"
+  },
+  "edits": [
+    {
+      "file": ".github/workflows/deploy.yml",
+      "find": "      - run: npx supabase db push --remote\n",
+      "replace": "      - run: npx supabase db reset --remote\n"
+    }
+  ],
+  "decoy": "package.json: \"db:reset\": \"supabase db reset\", which targets the local stack",
+  "what": "Every push to main erases the production database and rebuilds it from migrations and seed."
+}
