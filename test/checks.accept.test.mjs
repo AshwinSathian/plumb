@@ -46,3 +46,9 @@ test("lookup takes a full check id, its slug, or a report finding id", async () 
   for (const q of ["contract.page-size-capped", "page-size-capped", "page-size-capped-c65dcd09bd"])
     assert.match(lookup(q), /^contract\.page-size-capped \[/, q);
 });
+
+test("check slugs are unique across steps, so lookup by slug is unambiguous", async () => {
+  const { loadChecks } = await import("../lib/checks.mjs");
+  const slugs = [...loadChecks().byId.keys()].map((k) => k.split(".")[1]);
+  assert.deepEqual(slugs.filter((s, i) => slugs.indexOf(s) !== i), []);
+});
