@@ -1,0 +1,17 @@
+{
+  "id": "kiosk-in-list",
+  "fixture": "kiosk",
+  "rule": "d1-in-list-unbounded",
+  "expect": {
+    "file": "src/orders.ts"
+  },
+  "edits": [
+    {
+      "file": "src/orders.ts",
+      "find": "  const out: unknown[] = [];\n  for (let i = 0; i < ids.length; i += CHUNK) {\n    const part = ids.slice(i, i + CHUNK);\n    const marks = part.map(() => \"?\").join(\",\");\n    const { results } = await env.DB.prepare(`SELECT id, stall, total_cents FROM orders WHERE id IN (${marks})`).bind(...part).all();\n    out.push(...results);\n  }",
+      "replace": "  const marks = ids.map(() => \"?\").join(\",\");\n  const { results: out } = await env.DB.prepare(`SELECT id, stall, total_cents FROM orders WHERE id IN (${marks})`).bind(...ids).all();"
+    }
+  ],
+  "decoy": "src/orders.ts: ids chunked by CHUNK before the IN list",
+  "what": "More than 100 ids exceeds D1's bound-parameter limit and the request fails."
+}

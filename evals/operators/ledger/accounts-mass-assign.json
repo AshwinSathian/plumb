@@ -1,0 +1,17 @@
+{
+  "id": "accounts-mass-assign",
+  "fixture": "ledger",
+  "rule": "body-into-write",
+  "expect": {
+    "file": "src/routes/accounts.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/accounts.js",
+      "find": "    const input = pick(body, [\"name\"]);\n    const out = accounts.create({ ...input, org_id: req.session.orgId, created_at: Date.now() });",
+      "replace": "    const out = accounts.create({ org_id: req.session.orgId, created_at: Date.now(), ...body });\n    const input = body;"
+    }
+  ],
+  "decoy": "src/routes/accounts.js: create from pick(body, [\"name\"])",
+  "what": "The request body is spread last into the insert, so a caller can set org_id and create accounts in another organisation."
+}

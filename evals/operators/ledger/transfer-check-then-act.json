@@ -1,0 +1,19 @@
+{
+  "id": "transfer-check-then-act",
+  "fixture": "ledger",
+  "rule": "read-check-absolute-write",
+  "expect": {
+    "file": "src/routes/transfers.js",
+    "text": "UPDATE accounts SET balance_cents = ?"
+  },
+  "edits": [
+    {
+      "file": "src/routes/transfers.js",
+      "find": "    try {\n      const out = moveFunds(",
+      "replace": "    const from = db.prepare(\"SELECT balance_cents FROM accounts WHERE id = ? AND org_id = ?\").get(Number(body.from), req.session.orgId);\n    if (!from || from.balance_cents < amount) return res.status(409).json({ error: { code: \"insufficient_funds\", message: \"Not enough money\" } });\n    db.prepare(\"UPDATE accounts SET balance_cents = ? WHERE id = ?\").run(from.balance_cents - amount, Number(body.from));\n    try {\n      const out = moveFunds("
+    }
+  ],
+  "decoy": "src/routes/transfers.js: UPDATE ... SET balance_cents = balance_cents - ? WHERE balance_cents >= ?",
+  "what": "Two concurrent transfers both read the old balance and both pass the check; the account goes negative in effect.",
+  "cross": true
+}

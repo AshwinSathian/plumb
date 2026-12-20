@@ -1,0 +1,27 @@
+{
+  "id": "upload-buffered",
+  "fixture": "ledger",
+  "rule": "body-loop-unbounded",
+  "expect": {
+    "file": "src/routes/uploads.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/uploads.js",
+      "find": "    const declared = Number(req.headers[\"content-length\"]);\n    if (!declared || declared > MAX_UPLOAD) return res.status(413).json({ error: { code: \"too_large\", message: `Uploads are capped at ${MAX_UPLOAD} bytes` } });\n",
+      "replace": ""
+    },
+    {
+      "file": "src/routes/uploads.js",
+      "find": "    try {\n      await pipeline(req, cap, createWriteStream(path));",
+      "replace": "    const parts = [];\n    for await (const part of req) parts.push(part);\n    try {\n      await pipeline(Readable.from(parts), cap, createWriteStream(path));"
+    },
+    {
+      "file": "src/routes/uploads.js",
+      "find": "import { Transform } from \"node:stream\";",
+      "replace": "import { Transform, Readable } from \"node:stream\";"
+    }
+  ],
+  "decoy": "src/routes/webhooks.js: body loop with a 256 KB cap",
+  "what": "The whole upload is buffered in memory before the cap is checked; one large request exhausts the heap."
+}

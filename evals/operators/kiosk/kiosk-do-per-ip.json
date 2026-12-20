@@ -1,0 +1,17 @@
+{
+  "id": "kiosk-do-per-ip",
+  "fixture": "kiosk",
+  "rule": "do-id-from-input",
+  "expect": {
+    "file": "src/queue.ts"
+  },
+  "edits": [
+    {
+      "file": "src/queue.ts",
+      "find": "  const stub = env.QUEUES.get(env.QUEUES.idFromName(stall));",
+      "replace": "  const ip = url.searchParams.get(\"client\") ?? \"anon\";\n  const stub = env.QUEUES.get(env.QUEUES.idFromName(ip));"
+    }
+  ],
+  "decoy": "src/queue.ts: idFromName from a fixed allowlist",
+  "what": "Every distinct client value creates a new Durable Object with its own storage, without bound."
+}

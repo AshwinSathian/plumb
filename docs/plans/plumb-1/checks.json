@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "checks": [
+    {"id": "C1", "slice": "S1", "kind": "acceptance", "cmd": "node --test test/checks.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 60, "fast": true, "protects": ["test/checks.accept.test.mjs"]},
+    {"id": "C2", "slice": "S1", "kind": "acceptance", "cmd": "node --test test/sources.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 60, "fast": true, "protects": ["test/sources.accept.test.mjs"]},
+    {"id": "C3", "slice": "S2", "kind": "acceptance", "cmd": "node --test test/mutate.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 60, "fast": true, "protects": ["test/mutate.accept.test.mjs"]},
+    {"id": "C4", "slice": "S3", "kind": "acceptance", "cmd": "node --test test/findings.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 60, "fast": true, "protects": ["test/findings.accept.test.mjs"]},
+    {"id": "C5", "slice": "S3", "kind": "e2e", "cmd": "node --test test/review.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 120, "fast": false, "protects": ["test/review.accept.test.mjs"]},
+    {"id": "C6", "slice": "S4", "kind": "acceptance", "cmd": "node --test test/guards.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 60, "fast": true, "protects": ["test/guards.accept.test.mjs"]},
+    {"id": "C7", "slice": "S4", "kind": "acceptance", "cmd": "node --test test/kept.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 60, "fast": true, "protects": ["test/kept.accept.test.mjs"]},
+    {"id": "C8", "slice": "S5", "kind": "acceptance", "cmd": "node --test test/tally.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 60, "fast": true, "protects": ["test/tally.accept.test.mjs"]},
+    {"id": "C9", "slice": "S6", "kind": "acceptance", "cmd": "node --test test/steps.accept.test.mjs test/verify.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 120, "fast": false, "protects": ["test/steps.accept.test.mjs", "test/verify.accept.test.mjs"]},
+    {"id": "C10", "slice": "S8", "kind": "acceptance", "cmd": "node --test test/skill.accept.test.mjs test/mcp.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 120, "fast": false, "protects": ["test/skill.accept.test.mjs", "test/mcp.accept.test.mjs"]},
+    {"id": "C11", "slice": "S7", "kind": "acceptance", "cmd": "node --test test/adapters.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 60, "fast": true, "protects": ["test/adapters.accept.test.mjs"]},
+    {"id": "C12", "slice": "S11", "kind": "mutation", "cmd": "node evals/mutate.mjs --score", "expect": {"exit": 0, "stdout": "decoys hit: 0"}, "timeout_s": 300, "fast": false, "protects": ["evals/mutate.mjs"]},
+    {"id": "C13", "slice": "S11", "kind": "acceptance", "cmd": "node --test test/eval-layout.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 60, "fast": true, "protects": ["test/eval-layout.accept.test.mjs"]},
+    {"id": "C14", "slice": "S9", "kind": "regression", "cmd": "node --test test/baseline.accept.test.mjs test/diff.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 120, "fast": false, "protects": ["test/baseline.accept.test.mjs", "test/diff.accept.test.mjs"]},
+    {"id": "C15", "slice": "S10", "kind": "security", "cmd": "node --test test/live.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 120, "fast": false, "protects": ["test/live.accept.test.mjs"]},
+    {"id": "C16", "slice": "S12", "kind": "acceptance", "cmd": "node --test test/readme.accept.test.mjs", "expect": {"exit": 0}, "timeout_s": 60, "fast": true, "protects": ["test/readme.accept.test.mjs"]}
+  ]
+}

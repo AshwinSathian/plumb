@@ -1,0 +1,32 @@
+{
+  "id": "transfer-no-idempotency",
+  "fixture": "ledger",
+  "rule": "money-no-idempotency",
+  "expect": {
+    "file": "src/routes/transfers.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/transfers.js",
+      "find": "    const key = req.headers[\"idempotency-key\"];\n    if (!key || key.length > 100) return res.status(400).json({ error: { code: \"idempotency_key_required\", message: \"Send an Idempotency-Key header\" } });\n    const seen = db.prepare(\"SELECT id, amount_cents FROM transfers WHERE org_id = ? AND idempotency_key = ?\").get(req.session.orgId, key);\n    if (seen) return res.status(200).json({ id: seen.id, amount_cents: seen.amount_cents, replayed: true });\n",
+      "replace": ""
+    },
+    {
+      "file": "src/routes/transfers.js",
+      "find": "      const out = moveFunds(req.session.orgId, Number(body.from), Number(body.to), amount, key);",
+      "replace": "      const out = moveFunds(req.session.orgId, Number(body.from), Number(body.to), amount);"
+    },
+    {
+      "file": "src/routes/transfers.js",
+      "find": "function moveFunds(orgId, fromId, toId, amount, key) {",
+      "replace": "function moveFunds(orgId, fromId, toId, amount) {"
+    },
+    {
+      "file": "src/routes/transfers.js",
+      "find": "    return db.prepare(\"INSERT INTO transfers (org_id, from_id, to_id, amount_cents, idempotency_key, created_at) VALUES (?, ?, ?, ?, ?, ?)\").run(orgId, fromId, toId, amount, key, Date.now());",
+      "replace": "    return db.prepare(\"INSERT INTO transfers (org_id, from_id, to_id, amount_cents, created_at) VALUES (?, ?, ?, ?, ?)\").run(orgId, fromId, toId, amount, Date.now());"
+    }
+  ],
+  "decoy": "src/routes/invoices.js: Idempotency-Key with ON CONFLICT",
+  "what": "A client retrying after a timeout moves the money twice."
+}

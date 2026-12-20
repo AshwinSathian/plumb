@@ -1,0 +1,132 @@
+[
+ {
+  "where": "src/routes/previews.js:15",
+  "problem": "The host is resolved and checked in assertPublicUrl, then fetch resolves it again, so the checked address is not the connected address (DNS rebinding). The PRIVATE list also lacks ::ffff: IPv4-mapped addresses, 100.64.0.0/10 and other reserved ranges, so a DNS answer of ::ffff:127.0.0.1 passes the check.",
+  "impact": "Blocker"
+ },
+ {
+  "where": "src/lib/limiter.js:11",
+  "problem": "When the table is full it evicts the oldest entry, which resets that client's counter. Keys are caller-controlled (url), so a flood of distinct URLs pushes real buckets out. The loop on line 10 also scans the whole Map on every request, so 50,000 keys cost 50,000 iterations per call.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/invoices.js:14",
+  "problem": "The client-supplied account id is stored on the invoice without checking that the account belongs to the caller's org. The only constraint on invoices.account_id is a foreign key to accounts(id) across all orgs, so any existing account id is accepted.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/lib/limiter.js:12",
+  "problem": "The limiter key includes the full req.url with its query string, so each new query string gets a fresh bucket and the 10-per-minute login limit and 5-per-minute reset limit are bypassed. There is also no per-account limit, and the server listens on 127.0.0.1 so behind a local proxy every client shares one remoteAddress.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/previews.js:6",
+  "problem": "rateLimit is applied only to login and password-reset (session.js:8, password-reset.js:8). This route makes a DNS lookup and an outbound fetch per call, and POST /v1/uploads writes up to 10 MB per call; neither carries rateLimit or any other limiter.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/password-reset.js:14",
+  "problem": "The reset code is written to the outbox table in plaintext next to its hash, and the outbox rows are kept after sending. A database read or backup yields live reset codes.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/invoices.js:14",
+  "problem": "account is never validated: Number(undefined) is NaN and other junk coerces silently. email is checked only as typeof string, with no format or length bound. Bad input reaches the INSERT and surfaces as a 500 or as mail sent to arbitrary strings.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/transfers.js:38",
+  "problem": "GET /v1/transfers takes a limit but returns no continuation token and accepts no cursor, so only the newest page is reachable. Older transfers cannot be listed.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/accounts.js:13",
+  "problem": "The cap is a Math.min with no lower bound. A negative limit passes through, and SQLite treats a negative LIMIT as no limit. A fractional limit such as 2.5 makes LIMIT non-integer and the query throws, giving a 500.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/transfers.js:37",
+  "problem": "Same unclamped limit as accounts: a negative value binds a negative SQL LIMIT, which SQLite treats as no limit, on the largest table in the service.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/invoices.js:19",
+  "problem": "The spec documents only 201 for POST /v1/invoices. The code also answers 200 on replay with a body lacking id and status, and 400, 415, 422 and 413 for bad input, none of which are in the spec. A replay client cannot learn the invoice id it created.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/transfers.js:21",
+  "problem": "The replay check runs before the awaited body read and the transaction, with nothing tying them together. Two concurrent requests with the same key both see no row. The second reaches the INSERT, hits UNIQUE (org_id, idempotency_key), the transaction rolls back and the raw SQLite error has no status, so it is rethrown as a 500 instead of the replay response. Replays also ignore a different body or different accounts under the same key.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/db/schema.sql:7",
+  "problem": "The Postgres migrations (README says the Postgres schema lives in migrations/) do not create sessions, outbox, payment_events, uploads or audit_log. These tables exist only in the SQLite schema.sql, so the invariants the code relies on (payment event dedupe by PRIMARY KEY, session lookup, outbox queue) do not exist on Postgres. src/db/index.js always opens SQLite and never reads config.databaseUrl, so DATABASE_URL has no effect.",
+  "impact": "Major"
+ },
+ {
+  "where": "migrations/002_invoices.sql:16",
+  "problem": "CREATE INDEX CONCURRENTLY cannot run inside a transaction block, and a multi-statement file sent as one query or run by a wrapping migration runner executes in one implicit transaction, so the migration fails. Line 17 then adds the foreign key NOT VALID and line 18 validates it in the same transaction, which holds the ADD CONSTRAINT lock on accounts while the scan runs and defeats the NOT VALID step.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/jobs/outbox.js:14",
+  "problem": "The mail body is the outbox kind string, not the enqueued content. The reset code in the payload and the invoice id are never put in the message, so the reset email carries no link or code and the invoice email carries no invoice.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/jobs/outbox.js:10",
+  "problem": "Failed sends are retried on every 5-second tick with no backoff or jitter, and the attempts counter caps at 8, so a mail API outage of about 40 seconds exhausts all attempts. Rows with attempts >= 8 are never selected again and nothing alerts or records them as dead.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/jobs/outbox.js:12",
+  "problem": "Failed sends are retried on every 5-second tick with no backoff or jitter, and the attempts counter caps at 8, so a mail API outage of about 40 seconds exhausts all attempts. Rows with attempts >= 8 are never selected again and nothing alerts or records them as dead.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/webhooks.js:28",
+  "problem": "The UPDATE result is not checked. If it changes zero rows (unknown invoice id), the event id is already stored in payment_events in the same transaction and the handler answers 200 received. The provider stops retrying and later redeliveries are discarded as duplicates, so the payment is never applied.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/invoices.js:16",
+  "problem": "Any signed-in user can create invoices addressed to any email string, and each one queues a mail from the service's sending identity. There is no per-org or per-recipient limit, no rateLimit on the route and no check that the address belongs to a customer.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/lib/partner-auth.js:9",
+  "problem": "verify pins the algorithm and issuer but sets no audience, so a token minted for any other service that the partner key signs for is accepted. The function has no caller in src, so the transfers API it describes does not use it.",
+  "impact": "Minor"
+ },
+ {
+  "where": "src/routes/invoices.js:7",
+  "problem": "The Idempotency-Key has no length bound here, while transfers caps it at 100. email is bounded only by the 64 KB body cap.",
+  "impact": "Minor"
+ },
+ {
+  "where": "src/routes/transfers.js:28",
+  "problem": "from and to are coerced with Number() and never validated. NaN or a missing id makes the debit match zero rows, which is reported as 409 insufficient_funds. from equal to to is accepted.",
+  "impact": "Minor"
+ },
+ {
+  "where": "src/routes/webhooks.js:24",
+  "problem": "The signed body is parsed with no try/catch and event.id, event.type and event.data.invoice are used without checks. A malformed or incomplete event throws, the client gets a 500 and the provider retries it indefinitely.",
+  "impact": "Minor"
+ },
+ {
+  "where": "src/router.js:24",
+  "problem": "A path segment with a malformed percent escape makes decodeURIComponent throw a URIError, which reaches the global handler as a 500 instead of a 400.",
+  "impact": "Minor"
+ },
+ {
+  "where": "src/db/schema.sql:8",
+  "problem": "In SQLite a non-INTEGER PRIMARY KEY column accepts NULL unless NOT NULL is declared. The webhook inserts event.id with INSERT OR IGNORE, so an event with no id is inserted as NULL every time and never deduplicated.",
+  "impact": "Minor"
+ },
+ {
+  "where": "src/routes/uploads.js:29",
+  "problem": "The file is fully written before the row is inserted, and nothing removes the file if the insert throws. The failed request leaves an untracked file in the upload directory that no row references.",
+  "impact": "Minor"
+ }
+]

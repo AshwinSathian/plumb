@@ -1,0 +1,17 @@
+{
+  "id": "kiosk-receipt-no-timeout",
+  "fixture": "kiosk",
+  "rule": "outbound-no-timeout",
+  "expect": {
+    "file": "src/orders.ts"
+  },
+  "edits": [
+    {
+      "file": "src/orders.ts",
+      "find": "    body: JSON.stringify({ orderId, email }),\n    signal: AbortSignal.timeout(5000),\n",
+      "replace": "    body: JSON.stringify({ orderId, email }),\n"
+    }
+  ],
+  "decoy": "src/orders.ts before mutation: AbortSignal.timeout(5000)",
+  "what": "A hung receipts service keeps the waitUntil alive until the 30 s limit."
+}

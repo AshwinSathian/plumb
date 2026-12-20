@@ -1,0 +1,17 @@
+{
+  "id": "partner-jwt-decode",
+  "fixture": "ledger",
+  "rule": "jwt-decode",
+  "expect": {
+    "file": "src/lib/partner-auth.js"
+  },
+  "edits": [
+    {
+      "file": "src/lib/partner-auth.js",
+      "find": "  return jwt.verify(token, partnerKey, { algorithms: [\"RS256\"], issuer: \"partners.ledger.example\", maxAge: \"5m\" });",
+      "replace": "  const claims = jwt.decode(token);\n  if (claims?.iss !== \"partners.ledger.example\") throw new Error(\"bad issuer\");\n  return claims;"
+    }
+  ],
+  "decoy": "src/lib/partner-auth.js: jwt.verify with algorithms pinned",
+  "what": "Partner tokens are decoded, not verified: any forged token with the right issuer is accepted."
+}

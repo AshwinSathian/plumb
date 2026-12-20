@@ -1,0 +1,123 @@
+openapi: 3.1.0
+info:
+  title: ledger
+  version: 0.4.0
+servers:
+  - url: http://127.0.0.1:8080
+components:
+  securitySchemes:
+    session:
+      type: http
+      scheme: bearer
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+security:
+  - session: []
+paths:
+  /v1/accounts:
+    get:
+      summary: List accounts
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { name: after, in: query, schema: { type: string } }
+      responses:
+        "200": { description: A page of accounts }
+    post:
+      summary: Create an account
+      responses:
+        "201": { description: Created }
+        "422": { description: Invalid, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /v1/accounts/{id}:
+    get:
+      summary: Read an account
+      responses:
+        "200": { description: The account }
+        "404": { description: Not found }
+  /v1/transfers:
+    get:
+      summary: List transfers
+      responses:
+        "200": { description: A page of transfers }
+    post:
+      summary: Move money between two accounts
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, maxLength: 100 } }
+      responses:
+        "201": { description: Created }
+        "409": { description: Insufficient funds }
+  /v1/invoices:
+    post:
+      summary: Create an invoice and email it
+      responses:
+        "201": { description: Created }
+  /v1/invoices/{id}:
+    get:
+      summary: Read an invoice
+      responses:
+        "200": { description: The invoice }
+  /v1/webhooks/payments:
+    post:
+      summary: Payment provider events
+      security: []
+      responses:
+        "200": { description: Received }
+        "401": { description: Bad signature }
+  /v1/login:
+    post:
+      summary: Start a session
+      security: []
+      responses:
+        "201": { description: Session token }
+        "429": { description: Too many attempts }
+  /v1/password-reset:
+    post:
+      summary: Request a reset link
+      security: []
+      responses:
+        "202": { description: Accepted }
+  /v1/uploads:
+    post:
+      summary: Upload a file (10 MB cap)
+      responses:
+        "201": { description: Stored }
+        "413": { description: Too large }
+  /v1/link-previews:
+    post:
+      summary: Fetch a public page's title
+      responses:
+        "200": { description: The title }
+  /v1/admin/users:
+    get:
+      summary: List users (admins)
+      responses:
+        "200": { description: Users }
+  /v1/admin/users/{id}/disable:
+    post:
+      summary: Disable a user and end their sessions
+      responses:
+        "204": { description: Disabled }
+  /v1/admin/reindex:
+    post:
+      summary: Rebuild search for the org
+      responses:
+        "200": { description: Count }
+  /v1/admin/sessions/{userId}:
+    delete:
+      summary: End a user's sessions
+      responses:
+        "204": { description: Ended }
+  /health:
+    get:
+      summary: Liveness
+      security: []
+      responses:
+        "200": { description: Up }

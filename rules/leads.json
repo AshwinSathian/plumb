@@ -1,0 +1,520 @@
+{
+  "version": 1,
+  "about": "Heuristics that raise leads (L ids) for the model to confirm or reject. Each rule needs a defect operator and, where a lookalike exists, a decoy in a fixture (evals/operators). Regexes are JavaScript source strings.",
+  "rules": [
+    {
+      "id": "outbound-no-timeout",
+      "check": "effects.outbound-timeout",
+      "type": "line",
+      "files": "code",
+      "match": "(?<![.\\w])(?<!\\b(?:async|function)\\s+)fetch\\s*\\((?!\\s*\\)\\s*(?::[^{]*)?\\{)|\\baxios(?:\\.(?:get|post|put|patch|delete|request))?\\s*\\(|\\bgot(?:\\.(?:get|post))?\\s*\\(|\\brequests\\.(?:get|post|put|patch|delete)\\s*\\(|\\bhttpx\\.(?:get|post|put|patch|delete)\\s*\\(",
+      "window": 10,
+      "unless": "\\b(signal|timeout|AbortSignal|AbortController|deadline)\\b",
+      "unlessLine": "\\b(stub|env\\.[A-Z_]+|self|this\\.env\\.[A-Z_]+|[A-Z_]+_SERVICE)\\.fetch\\(|^\\s*(export\\s+)?(default\\s+)?(async\\s+)?fetch\\s*\\(\\s*(req|request)|function\\s+fetch\\b|fetch\\s*\\(\\s*(request|req)\\s*[,)]",
+      "unlessFile": "axios\\.defaults\\.timeout|axios\\.create\\(\\s*\\{[^}]*timeout",
+      "problem": "Outbound call with no timeout or abort signal.",
+      "fix": "Pass a deadline, such as signal: AbortSignal.timeout(5000), or build the client once with a timeout."
+    },
+    {
+      "id": "floating-promise",
+      "check": "failure.floating-promise",
+      "checkByTarget": {
+        "workers": "effects.workers-waituntil"
+      },
+      "type": "line",
+      "files": "code",
+      "langs": [
+        "js"
+      ],
+      "match": "^\\s*void\\s+[\\w.]+\\s*\\(|^\\s*(?!return\\b|await\\b|const\\b|let\\b|var\\b|yield\\b|throw\\b)[\\w.]+\\([^;]*\\)\\s*\\.(then|catch)\\s*\\(",
+      "window": 0,
+      "unless": "waitUntil|after\\(|queueMicrotask",
+      "problem": "Promise started and not awaited on a request path.",
+      "fix": "Await it, or hand it to ctx.waitUntil (Workers) or a queue so its errors are seen and the runtime keeps it alive."
+    },
+    {
+      "id": "multi-write-no-tx",
+      "check": "data.tx-multi-write",
+      "type": "entry",
+      "kinds": [
+        "route",
+        "webhook",
+        "action",
+        "consumer",
+        "cron"
+      ],
+      "countAtLeast": {
+        "write": 2
+      },
+      "regionLacks": "\\b(transaction|\\$transaction|withTransaction|startSession|BEGIN|\\.batch\\s*\\(|db\\.tx|sql\\.begin|outbox)\\b",
+      "problem": "Two or more writes on one request path with no transaction or batch around them.",
+      "fix": "Wrap the writes in one transaction (or db.batch on D1), or record a compensation that runs when a later write fails."
+    },
+    {
+      "id": "write-then-send",
+      "check": "effects.dual-write",
+      "type": "entry",
+      "kinds": [
+        "route",
+        "webhook",
+        "action",
+        "consumer",
+        "cron"
+      ],
+      "ordered": [
+        "write",
+        "send"
+      ],
+      "regionLacks": "outbox|Outbox|OUTBOX|reconcil",
+      "problem": "A database write followed by a send or enqueue, with no outbox or reconciler between them.",
+      "fix": "Write the message to an outbox table in the same transaction and send it from there, or re-send from state on a schedule."
+    },
+    {
+      "id": "catch-answers-success",
+      "check": "failure.success-on-failure",
+      "type": "catch",
+      "has": "(ok\\s*:\\s*true|status\\s*\\(\\s*20\\d\\s*\\)|status\\s*:\\s*20\\d|\\.json\\(\\s*\\{\\s*ok\\b|\\.send\\(\\s*['\"]ok|return\\s+\\{\\s*ok\\s*:\\s*true|new Response\\(\\s*['\"`]ok)",
+      "lacks": "\\bthrow\\b|status\\s*\\(\\s*[45]\\d\\d|status\\s*:\\s*[45]\\d\\d|[Bb]est[- ]effort|[Nn]on-?fatal|[Ii]ntentional|[Ii]gnore",
+      "problem": "An error is caught and the caller is told the operation succeeded.",
+      "fix": "Return a 5xx (or rethrow) so the caller retries, and record what was left half-done.",
+      "orAfter": "(ok\\s*:\\s*true|status\\s*\\(\\s*20\\d\\s*\\)|status\\s*:\\s*20\\d|\\.json\\(\\s*\\{\\s*ok\\b|\\.send\\(\\s*['\"]ok|return\\s+\\{\\s*ok\\s*:\\s*true|new Response\\(\\s*['\"`]ok)"
+    },
+    {
+      "id": "empty-catch",
+      "check": "failure.swallowed-catch",
+      "type": "line",
+      "files": "code",
+      "match": "catch\\s*(\\([^)]*\\))?\\s*\\{\\s*\\}|\\.catch\\(\\s*\\(\\s*\\w*\\s*\\)\\s*=>\\s*(\\{\\s*\\}|undefined|null|void 0)\\s*\\)|^\\s*except[^:]*:\\s*pass\\s*$|^\\s*_\\s*=\\s*err\\b",
+      "window": 2,
+      "unless": "best[- ]effort|ignore|intentional|telemetry|analytics|nothing to do|already|if\\s*\\(\\s*!\\s*\\w+|===?\\s*null|\\?\\?",
+      "unlessBefore": "best[- ]effort|ignore|intentional|telemetry|analytics|deliberate",
+      "windowBefore": 2,
+      "problem": "Empty catch: the error is dropped without a trace.",
+      "fix": "Handle the error, rethrow it, or comment why it is safe to drop."
+    },
+    {
+      "id": "catch-returns-sentinel",
+      "check": "failure.sentinel-on-failure",
+      "type": "catch",
+      "has": "return\\s+(-?\\d+(\\.\\d+)?|null|undefined|\\[\\]|\\{\\})\\s*;?\\s*$|return\\s+(-?\\d+(\\.\\d+)?)\\s*;",
+      "lacks": "\\bthrow\\b",
+      "fnName": "rate|price|amount|total|balance|fee|cost|fx|tax|quote|convert|exchange|discount",
+      "problem": "A money lookup returns a plausible default when it fails, so the caller cannot tell a failure from a real value.",
+      "fix": "Throw (or return an explicit error) and let the caller refuse to store or charge without a real value."
+    },
+    {
+      "id": "warn-returns-sentinel",
+      "check": "failure.sentinel-on-failure",
+      "type": "line",
+      "files": "code",
+      "match": "^\\s*return\\s+(-?\\d+(\\.\\d+)?|null|undefined)\\s*;?\\s*$",
+      "window": 0,
+      "windowBefore": 8,
+      "requireBefore": "\\b(logger|log|console|this\\.logger)\\.(warn|error)\\b|logging\\.(warning|error)",
+      "fnName": "rate|price|amount|total|balance|fee|cost|fx|tax|quote|convert|exchange|discount",
+      "problem": "A money lookup logs a failure and returns a plausible default, so the caller stores it as a real value.",
+      "fix": "Throw (or return an explicit error) and let the caller refuse to store or charge without a real value."
+    },
+    {
+      "id": "body-into-write",
+      "check": "contract.mass-assign",
+      "type": "line",
+      "files": "code",
+      "match": "\\.(insert|update|create|save|set|values|upsert|findByIdAndUpdate|updateOne|insertOne)\\s*\\(\\s*(\\{\\s*\\.\\.\\.\\s*)?(req\\.body|request\\.body|body|input|data|payload|await\\s+(req|request)\\.json\\(\\s*\\))\\s*[,)}]|\\.\\.\\.(req\\.body|request\\.body|await\\s+(req|request)\\.json\\(\\s*\\))|\\.(insert|update|create|save|set|values|upsert|insertOne|updateOne)\\s*\\([^;]*\\.\\.\\.\\s*(body|input|payload|data|req\\.body|request\\.body)\\b",
+      "window": 0,
+      "unlessFile": "\\.strict\\(\\)|stripUnknown|forbidNonWhitelisted|whitelist\\s*:\\s*true|additionalProperties\\s*:\\s*false",
+      "problem": "The request body goes straight into a database write.",
+      "fix": "Write only named fields, or parse the body with a strict schema that drops unknown keys first.",
+      "windowBefore": 8,
+      "unlessBefore": "\\b(pick|omit|parse|safeParse|validate|sanitize|allowlist|whitelist)\\w*\\(|\\.strict\\(\\)"
+    },
+    {
+      "id": "webhook-unsigned",
+      "check": "access.webhook-signature",
+      "type": "entry",
+      "kinds": [
+        "webhook"
+      ],
+      "methods": [
+        "POST",
+        "ANY"
+      ],
+      "regionLacks": "signature|Signature|verify|hmac|HMAC|createHmac|timingSafeEqual|compare_digest|constructEvent|svix|new\\s+Webhook\\(|webhook-secret|WEBHOOK_SECRET",
+      "unlessFile": "verifyWebhook|verifySignature|webhookSignature",
+      "problem": "Webhook route with no signature check in its handler.",
+      "fix": "Verify the provider's signature over the raw body with a constant-time compare before parsing it, and reject stale timestamps."
+    },
+    {
+      "id": "webhook-no-dedupe",
+      "check": "effects.consumer-dedupe",
+      "type": "entry",
+      "kinds": [
+        "webhook",
+        "consumer"
+      ],
+      "countAtLeast": {
+        "write": 1
+      },
+      "regionLacks": "event\\.id|eventId|event_id|webhook-id|message\\.id|messageId|msg\\.id|dedupe|processed|ON CONFLICT|onConflict|INSERT OR IGNORE|upsert|idempot",
+      "problem": "A webhook or queue consumer writes state with no check that the event was already applied.",
+      "fix": "Record each event id under a unique constraint in the same transaction as the write, and skip ids already recorded."
+    },
+    {
+      "id": "env-gated-route",
+      "check": "surface.env-gated-guard",
+      "type": "line",
+      "files": "code",
+      "inEntry": true,
+      "match": "process\\.env\\.NODE_ENV\\s*[!=]==?\\s*['\"](production|development)['\"]|os\\.environ\\.get\\(\\s*['\"](ENV|APP_ENV|ENVIRONMENT)['\"]|import\\.meta\\.env\\.(DEV|PROD)\\b",
+      "window": 3,
+      "requireWindow": "\\b(401|403|404)\\b|Forbidden|Unauthorized|notFound|NotFound|forbidden",
+      "problem": "This route's only protection is an environment check.",
+      "fix": "Put the route behind the same authentication and role check as its siblings, or remove it from the production build."
+    },
+    {
+      "id": "secret-default",
+      "check": "failure.secret-default",
+      "type": "line",
+      "files": "code",
+      "match": "(process\\.env|import\\.meta\\.env|env)\\.(\\w*(SECRET|TOKEN|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|DATABASE_URL|DB_URL|MONGO\\w*URI|REDIS_URL|DSN)\\w*)\\s*(\\|\\||\\?\\?)\\s*['\"`]|os\\.(environ\\.get|getenv)\\(\\s*['\"]\\w*(SECRET|TOKEN|PASSWORD|KEY|DATABASE_URL|DSN)\\w*['\"]\\s*,\\s*['\"]",
+      "window": 0,
+      "problem": "A secret or connection string has a fallback value in code.",
+      "fix": "Read it without a default and fail at boot when it is missing."
+    },
+    {
+      "id": "list-unbounded",
+      "check": "data.query-unbounded",
+      "type": "entry",
+      "kinds": [
+        "route",
+        "action"
+      ],
+      "methods": [
+        "GET",
+        "ANY"
+      ],
+      "regionHasRe": "\\.(findMany|findAll|find)\\(\\s*(\\{\\s*\\})?\\s*\\)|\\.all\\(\\s*\\)|SELECT\\s+[^;'\"`]*\\bFROM\\b",
+      "regionLacks": "\\blimit\\b|\\bLIMIT\\b|take\\s*:|\\.limit\\(|\\.first\\(|\\.get\\(\\s*[\\w.]+\\s*\\)|WHERE\\s+id\\s*=|pageSize|page_size|perPage",
+      "problem": "A list query with no limit on a read route.",
+      "fix": "Add a server-capped limit with a stable order, and return a cursor for the next page."
+    },
+    {
+      "id": "d1-pragma-fk-off",
+      "check": "data.migration-platform-noop",
+      "type": "line",
+      "files": "sql",
+      "targets": [
+        "d1"
+      ],
+      "match": "(?i)PRAGMA\\s+foreign_keys\\s*=\\s*(OFF|0|false)",
+      "window": 0,
+      "problem": "A D1 migration turns foreign keys off before rebuilding tables; D1 enforces foreign keys throughout migrations, so cascades still fire.",
+      "fix": "Use PRAGMA defer_foreign_keys = on, copy child rows before dropping the parent, and check counts with PRAGMA foreign_key_check."
+    },
+    {
+      "id": "429-no-retry-after",
+      "check": "contract.throttle-signal",
+      "type": "line",
+      "files": "code",
+      "match": "\\b(status\\s*\\(\\s*|status\\s*:\\s*|statusCode\\s*=\\s*|WriteHeader\\(\\s*)(429|503)\\b|StatusTooManyRequests|HTTP_429",
+      "window": 4,
+      "windowBefore": 3,
+      "unless": "(?i)retry-after",
+      "unlessBefore": "(?i)retry-after",
+      "problem": "429 or 503 sent with no Retry-After header.",
+      "fix": "Set Retry-After to the seconds until the caller may try again."
+    },
+    {
+      "id": "error-body-200",
+      "check": "contract.status-truthful",
+      "type": "line",
+      "files": "code",
+      "langs": [
+        "js"
+      ],
+      "match": "\\.json\\(\\s*\\{\\s*(error|err|errors)\\b|Response\\.json\\(\\s*\\{\\s*(error|errors)\\b",
+      "window": 2,
+      "windowBefore": 1,
+      "unless": "status\\s*[:(]\\s*[45]\\d\\d|status\\s*:\\s*\\w*[Ss]tatus|status\\s*:\\s*\\w+|\\bstatus\\(",
+      "unlessBefore": "status\\s*\\(\\s*[45]\\d\\d|\\.status\\(",
+      "problem": "An error body is sent without an error status, so it goes out as 200.",
+      "fix": "Send the matching 4xx or 5xx status with the error body."
+    },
+    {
+      "id": "get-writes",
+      "check": "contract.method-safe",
+      "type": "entry",
+      "kinds": [
+        "route"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "countAtLeast": {
+        "write": 1
+      },
+      "regionLacks": "view_count|views\\s*[+=]|hits\\s*[+=]|lastSeen|last_seen|touch|audit",
+      "problem": "A GET handler writes state.",
+      "fix": "Move the change to POST, PUT, PATCH or DELETE; keep GET free of side effects."
+    },
+    {
+      "id": "upload-in-memory",
+      "check": "access.upload-bounds",
+      "type": "line",
+      "files": "code",
+      "match": "memoryStorage\\(\\)|multer\\(\\s*\\)|multer\\(\\s*\\{\\s*storage[^}]*\\}\\s*\\)|formidable\\(\\s*\\)|busboy\\(\\s*\\{\\s*headers[^}]*\\}\\s*\\)|await\\s+(req|request)\\.formData\\(\\)",
+      "window": 6,
+      "windowBefore": 2,
+      "unless": "limits|fileSize|maxFileSize|content-length|contentLength|MAX_UPLOAD|maxBytes|limit|\\.length\\s*>|size\\s*>|>\\s*\\d+\\s*\\*\\s*1024|too_large|\\b413\\b",
+      "unlessBefore": "limits|fileSize|content-length|contentLength|MAX_UPLOAD|maxBytes|limit",
+      "problem": "Upload parsed into memory with no size or count limit.",
+      "fix": "Set a byte and file-count limit before parsing, and stream large files to storage."
+    },
+    {
+      "id": "body-loop-unbounded",
+      "check": "contract.input-bounded",
+      "type": "line",
+      "files": "code",
+      "langs": [
+        "js"
+      ],
+      "match": "for\\s+await\\s*\\(\\s*const\\s+\\w+\\s+of\\s+(req|request)\\s*\\)",
+      "window": 3,
+      "unless": "\\.length|\\.byteLength|size\\s*[>+]|[Ll]imit|MAX_|maxBytes|too_large|\\b413\\b",
+      "problem": "The request body is read into memory with no size check inside the loop, so one large request can exhaust the heap.",
+      "fix": "Count bytes inside the loop and stop with 413 past a cap, or stream to storage with a limit."
+    },
+    {
+      "id": "jwt-decode",
+      "check": "access.jwt-decode-not-verify",
+      "type": "line",
+      "files": "code",
+      "match": "\\bjwt\\.decode\\(|\\bdecodeJwt\\(|\\bjwt_decode\\(|jwt\\.decode\\([^)]*verify(_signature)?\\s*[=:]\\s*(False|false)|ParseUnverified\\(",
+      "window": 0,
+      "unlessBefore": "\\b(jwt|jose)\\.verify\\(|\\bjwtVerify\\(|\\bverify\\(\\s*token\\b",
+      "windowBefore": 6,
+      "problem": "A JWT is decoded without verifying its signature.",
+      "fix": "Use verify with a pinned algorithm list, issuer and audience; decode only after that, for logging."
+    },
+    {
+      "id": "jwt-verify-no-alg",
+      "check": "access.jwt-alg-pinned",
+      "type": "line",
+      "files": "code",
+      "langs": [
+        "js"
+      ],
+      "match": "\\bjwt\\.verify\\(\\s*[^,()]+,\\s*[^,()]+\\)",
+      "window": 0,
+      "problem": "jwt.verify is called without an algorithms list.",
+      "fix": "Pass { algorithms: [\"HS256\"] } (or the one algorithm you issue), plus issuer and audience."
+    },
+    {
+      "id": "module-map-unbounded",
+      "check": "effects.cache-unbounded-map",
+      "checkByName": {
+        "(?i)limit|attempt|rate|count|hits|throttle|bucket": "access.limiter-state-bounded"
+      },
+      "type": "map",
+      "langs": [
+        "js"
+      ],
+      "problem": "A module-level map grows with request input and is never trimmed.",
+      "fix": "Bound it: evict on size or age (an LRU or TTL map), or move the state to a store with expiry."
+    },
+    {
+      "id": "log-secrets",
+      "check": "failure.log-secrets-pii",
+      "type": "line",
+      "files": "code",
+      "match": "\\b(console\\.(log|info|debug|warn|error)|logger\\.(info|debug|warn|error|log)|\\blog\\.(info|debug|warn|error)|log\\.(Printf|Println|Info|Debug)|logging\\.(info|debug|warning|error))\\s*\\([^)]*(req\\.body|request\\.body|req\\.headers|request\\.headers|\\bheaders\\b|password|passwd|secret|authorization|cookie|\\btoken\\b|process\\.env\\)|apiKey|api_key)",
+      "window": 0,
+      "unless": "redact|mask|\\[REDACTED\\]|tokenCount|token_count|tokens?Used",
+      "problem": "Credentials, headers or a full request body are written to the log.",
+      "fix": "Log an id and the field names only; redact secrets and personal data."
+    },
+    {
+      "id": "retry-no-jitter",
+      "check": "effects.retry-bounded-jitter",
+      "type": "line",
+      "files": "code",
+      "match": "for\\s*\\(\\s*let\\s+(attempt|attempts|tries|retry|retries|i)\\s*=\\s*0\\s*;[^;]*(attempt|retr|tries|MAX)|while\\s*\\(\\s*(attempt|retries|tries)\\s*<|for\\s+(attempt|retry|i)\\s+in\\s+range\\(\\s*(MAX_)?(RETRIES|ATTEMPTS|\\d)",
+      "window": 14,
+      "requireWindow": "setTimeout|sleep\\(|delay\\(|wait\\(|time\\.Sleep",
+      "unless": "random|jitter|Jitter",
+      "problem": "A retry loop waits a fixed or unjittered delay.",
+      "fix": "Back off exponentially with full jitter (a random delay up to the cap) and stop after a few attempts."
+    },
+    {
+      "id": "auth-route-no-limit",
+      "check": "access.rate-limit-auth-paths",
+      "type": "entry",
+      "kinds": [
+        "route",
+        "action"
+      ],
+      "methods": [
+        "POST",
+        "ANY"
+      ],
+      "path": "(?i)(login|signin|sign-in|logon|password|reset|forgot|otp|verify|magic|signup|sign-up|register|token)",
+      "regionLacks": "(?i)rate|limit|throttle|slowDown|bucket|turnstile|captcha",
+      "unlessFile": "(?i)rateLimit|ratelimit|limiter|throttle",
+      "unlessRepo": "(?i)app\\.use\\([^)]*(rateLimit|limiter|throttle)",
+      "problem": "An authentication route with no rate limit visible in the repo.",
+      "fix": "Limit attempts per account and per client address (a gateway rule counts: name it in .plumb.md)."
+    },
+    {
+      "id": "fetch-user-url",
+      "check": "access.ssrf-user-url",
+      "type": "line",
+      "files": "code",
+      "match": "(?<![.\\w])(fetch|axios\\.(get|post|request)|got|requests\\.(get|post)|httpx\\.(get|post))\\s*\\(\\s*(req\\.(body|query|params)\\.\\w+|request\\.(body|query|params)\\.\\w+|body\\.\\w+|input\\.\\w+|params\\.\\w+|query\\.\\w+)\\s*[,)]",
+      "window": 0,
+      "unlessFile": "(?i)ssrf|isPrivate|privateIp|private_ip|blockPrivate|assertPublic|allowedHosts|ALLOWED_HOSTS|allowlist|ipaddr",
+      "unlessLine": "(BASE|API|SERVICE|ORIGIN|ENDPOINT)_?URL\\b|process\\.env|env\\.",
+      "problem": "A server-side request to a URL that may come from the caller, with no address check in this file.",
+      "fix": "Allow only https to approved hosts, resolve the name, reject private, loopback and link-local addresses, connect to the checked address, and re-check redirects."
+    },
+    {
+      "id": "fetch-user-url-var",
+      "check": "access.ssrf-user-url",
+      "type": "line",
+      "files": "code",
+      "match": "(?<![.\\w])(fetch|axios\\.(get|post|request)|got|requests\\.(get|post)|httpx\\.(get|post))\\s*\\(\\s*\\w*([Uu]rl|URL|[Ii]ssuer|[Ee]ndpoint|[Cc]allback|[Ww]ebhook|[Tt]arget|[Ll]ink)\\w*\\s*[,)]",
+      "window": 0,
+      "unlessFile": "(?i)ssrf|isPrivate|privateIp|private_ip|blockPrivate|assertPublic|allowedHosts|ALLOWED_HOSTS|allowlist|ipaddr",
+      "unlessLine": "(BASE|API|SERVICE|ORIGIN|ENDPOINT)_?URL\\b|process\\.env|env\\.",
+      "problem": "A server-side request to a URL that may come from the caller, with no address check in this file.",
+      "fix": "Allow only https to approved hosts, resolve the name, reject private, loopback and link-local addresses, connect to the checked address, and re-check redirects.",
+      "windowBefore": 15,
+      "requireBefore": "(req|request)\\.(body|query|params)\\b|await\\s+(req|request)\\.(json|formData|text)\\(|searchParams\\.get\\(|\\b(readJson|readBody|parseBody|getBody)\\(|request\\.args|request\\.form|Query\\(|Body\\("
+    },
+    {
+      "id": "money-no-idempotency",
+      "check": "effects.idempotent-retry",
+      "type": "entry",
+      "kinds": [
+        "route",
+        "action",
+        "consumer"
+      ],
+      "methods": [
+        "POST",
+        "ANY",
+        "-"
+      ],
+      "regionHasRe": "(?i)(charge|payment|payout|refund|transfer|withdraw|deposit|send(Email|Mail)|invoice)\\w*\\s*\\(|INSERT\\s+INTO\\s+(transfers|payments|charges|orders|payouts)",
+      "regionLacks": "(?i)idempot|request[_-]?id|dedupe|on conflict|onconflict|insert or ignore|unique",
+      "problem": "A retried POST that moves money or sends something, with no idempotency key or natural key.",
+      "fix": "Accept an Idempotency-Key, store it under a unique constraint in the same transaction as the effect, and replay the stored response on repeats."
+    },
+    {
+      "id": "read-check-absolute-write",
+      "check": "data.check-then-act",
+      "type": "entry",
+      "kinds": [
+        "route",
+        "action",
+        "consumer",
+        "webhook"
+      ],
+      "regionHasRe": "if\\s*\\([^)]*\\b[\\w.]*(balance|stock|quantity|inventory|credits|remaining|available|seats|count)\\w*\\s*[<>]=?",
+      "thenRe": "(?i)SET\\s+(balance|stock|quantity|inventory|credits|remaining|available|seats|count)\\w*\\s*=\\s*\\?|\\b(balance|stock|quantity|inventory|credits|remaining|available|seats)\\s*:\\s*[\\w.]+\\s*[-+]\\s*",
+      "regionLacks": "(?i)FOR UPDATE|SERIALIZABLE|\\$inc\\b",
+      "problem": "Reads a quantity, checks it in code, then writes an absolute new value: two concurrent requests both pass the check.",
+      "fix": "Do it in one conditional statement (UPDATE ... SET balance = balance - ? WHERE id = ? AND balance >= ?) and check the affected row count, or lock the row.",
+      "thenLacks": "(?i)\\b(balance|stock|quantity|inventory|credits|remaining|available|seats)\\w*\\s*=\\s*\\1|WHERE[^;]*(>=|>)"
+    },
+    {
+      "id": "money-float-column",
+      "check": "data.money-type",
+      "type": "line",
+      "files": "sql",
+      "match": "(?i)\\b\\w*(amount|price|total|balance|cost|fee|salary|payout)\\w*\\s+(REAL|FLOAT|DOUBLE|DOUBLE PRECISION|FLOAT4|FLOAT8)\\b",
+      "window": 0,
+      "problem": "A money column stored as floating point.",
+      "fix": "Store integer minor units (amount_cents BIGINT) or NUMERIC with a fixed scale."
+    },
+    {
+      "id": "money-float-orm",
+      "check": "data.money-type",
+      "type": "line",
+      "files": "code",
+      "match": "\\b\\w*(amount|price|total|balance|cost|fee)\\w*\\s*:\\s*(real|doublePrecision|float|double)\\s*\\(|(amount|price|total|balance)\\w*\\s+Float\\b",
+      "window": 0,
+      "problem": "A money column declared as floating point in the schema.",
+      "fix": "Declare it as an integer of minor units or an exact decimal."
+    },
+    {
+      "id": "migration-drop-rename",
+      "check": "data.migration-expand-contract",
+      "type": "line",
+      "files": "sql",
+      "migrationsOnly": true,
+      "match": "(?i)ALTER\\s+TABLE\\s+\"?(\\w+)\"?\\s+(RENAME\\s+COLUMN|DROP\\s+COLUMN|RENAME\\s+TO)|DROP\\s+TABLE\\s+(IF\\s+EXISTS\\s+)?\"?(\\w+)",
+      "window": 0,
+      "unlessCreatedHere": true,
+      "problem": "A migration renames or drops something the running version may still read.",
+      "fix": "Expand and contract: add the new column or table, deploy code that uses both, backfill, then drop the old one in a later release."
+    },
+    {
+      "id": "pg-blocking-ddl",
+      "check": "data.migration-lock",
+      "type": "line",
+      "files": "sql",
+      "migrationsOnly": true,
+      "targets": [
+        "postgres"
+      ],
+      "match": "(?i)CREATE\\s+(UNIQUE\\s+)?INDEX\\s+(?!CONCURRENTLY)(IF\\s+NOT\\s+EXISTS\\s+)?\\S+\\s+ON\\s+\"?(\\w+)|ADD\\s+CONSTRAINT[^;]*(FOREIGN\\s+KEY|CHECK)(?![^;]*NOT\\s+VALID)|ALTER\\s+COLUMN\\s+\\w+\\s+SET\\s+NOT\\s+NULL",
+      "window": 0,
+      "unlessCreatedHere": true,
+      "problem": "Blocking DDL on an existing table: writes wait until it finishes.",
+      "fix": "Use CREATE INDEX CONCURRENTLY (outside a transaction), add constraints NOT VALID then VALIDATE, and set NOT NULL through a validated CHECK."
+    },
+    {
+      "id": "d1-in-list-unbounded",
+      "check": "data.platform-param-limit",
+      "type": "line",
+      "files": "code",
+      "targets": [
+        "d1"
+      ],
+      "match": "IN\\s*\\(\\s*\\$\\{\\s*[\\w.]+\\.map\\(|IN\\s*\\(\\s*\\$\\{\\s*[\\w.]+\\.(fill|join)\\(|Array\\(\\s*[\\w.]+\\.length\\s*\\)\\.fill\\(\\s*['\"]\\?|\\.map\\(\\s*\\(\\)\\s*=>\\s*['\"]\\?['\"]\\s*\\)\\.join\\(",
+      "window": 0,
+      "windowBefore": 5,
+      "unlessBefore": "slice\\(|chunk|CHUNK|MAX_(IDS|PARAMS|BIND|BATCH|IN)\\w*|\\.length\\s*>\\s*(\\d{1,2}|100)\\b|\\.length\\s*<=?\\s*(\\d{1,2}|100)\\b",
+      "problem": "An IN list with one bound parameter per item, and no cap below D1's 100-parameter limit.",
+      "fix": "Chunk the list into batches under 100 parameters, or use json_each with one bound JSON array."
+    },
+    {
+      "id": "do-id-from-input",
+      "check": "effects.do-key-growth",
+      "type": "line",
+      "files": "code",
+      "targets": [
+        "durable-objects"
+      ],
+      "match": "idFromName\\(\\s*(body|input|req|request|params|query|url|email|\\w*\\.email|\\w*\\.ip|ip|\\w*[Ee]mail|data)\\b",
+      "window": 0,
+      "problem": "A Durable Object is named from caller input, so each new value creates a new object.",
+      "fix": "Name objects from an authenticated identity or a bounded set, and delete their storage (deleteAll) when done."
+    },
+    {
+      "id": "pg-pool-no-timeout",
+      "check": "data.statement-timeout",
+      "type": "line",
+      "files": "code",
+      "targets": [
+        "postgres"
+      ],
+      "match": "new\\s+(pg\\.)?Pool\\s*\\(|\\bpostgres\\s*\\(\\s*[\\w.]+|createPool\\s*\\(|asyncpg\\.create_pool\\(",
+      "window": 12,
+      "unless": "statement_timeout|statementTimeout|query_timeout|idle_in_transaction|command_timeout",
+      "unlessFile": "statement_timeout|statementTimeout|query_timeout",
+      "problem": "A Postgres pool with no statement or query timeout.",
+      "fix": "Set statement_timeout (and lock_timeout) on the pool, the role or each session."
+    }
+  ]
+}

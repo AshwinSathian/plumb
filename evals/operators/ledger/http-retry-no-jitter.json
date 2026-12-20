@@ -1,0 +1,17 @@
+{
+  "id": "http-retry-no-jitter",
+  "fixture": "ledger",
+  "rule": "retry-no-jitter",
+  "expect": {
+    "file": "src/lib/http.js"
+  },
+  "edits": [
+    {
+      "file": "src/lib/http.js",
+      "find": "      await sleep(Math.random() * 200 * 2 ** attempt);",
+      "replace": "      await sleep(200 * 2 ** attempt);"
+    }
+  ],
+  "decoy": "src/lib/http.js: full jitter",
+  "what": "Every client retries on the same schedule after an outage, so retries arrive in synchronised waves."
+}

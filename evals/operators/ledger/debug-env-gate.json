@@ -1,0 +1,17 @@
+{
+  "id": "debug-env-gate",
+  "fixture": "ledger",
+  "rule": "env-gated-route",
+  "expect": {
+    "file": "src/routes/admin.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/admin.js",
+      "find": "  router.delete(\"/v1/admin/sessions/:userId\"",
+      "replace": "  router.get(\"/v1/admin/debug/sessions\", async (req, res) => {\n    if (process.env.NODE_ENV === \"production\") return res.status(404).json({ error: { code: \"not_found\", message: \"No such route\" } });\n    res.json({ data: db.prepare(\"SELECT user_id, org_id, expires_at FROM sessions LIMIT 100\").all() });\n  });\n\n  router.delete(\"/v1/admin/sessions/:userId\""
+    }
+  ],
+  "decoy": "src/routes/admin.js: every admin route behind requireAuth and requireAdmin",
+  "what": "A debug route lists sessions with no auth; only NODE_ENV hides it, and staging runs without it."
+}

@@ -1,0 +1,425 @@
+{
+ "fixture": "ledger",
+ "applied": [
+  {
+   "id": "account-get-writes",
+   "rule": "get-writes",
+   "cross": false,
+   "what": "A GET rewrites the account row; prefetchers and crawlers change data.",
+   "at": [
+    {
+     "file": "src/routes/accounts.js",
+     "line": 22
+    }
+   ]
+  },
+  {
+   "id": "accounts-mass-assign",
+   "rule": "body-into-write",
+   "cross": false,
+   "what": "The request body is spread last into the insert, so a caller can set org_id and create accounts in another organisation.",
+   "at": [
+    {
+     "file": "src/routes/accounts.js",
+     "line": 32
+    }
+   ]
+  },
+  {
+   "id": "admin-missing-guard",
+   "rule": "sibling-guard",
+   "cross": true,
+   "what": "Any signed-in member can trigger an org-wide reindex.",
+   "at": [
+    {
+     "file": "src/routes/admin.js",
+     "line": 24
+    }
+   ]
+  },
+  {
+   "id": "debug-env-gate",
+   "rule": "env-gated-route",
+   "cross": false,
+   "what": "A debug route lists sessions with no auth; only NODE_ENV hides it, and staging runs without it.",
+   "at": [
+    {
+     "file": "src/routes/admin.js",
+     "line": 29
+    }
+   ]
+  },
+  {
+   "id": "disable-no-tx",
+   "rule": "multi-write-no-tx",
+   "cross": true,
+   "what": "Disabling a user and ending their sessions are two writes with no transaction; a crash between them leaves a disabled user signed in.",
+   "at": [
+    {
+     "file": "src/routes/admin.js",
+     "line": 14
+    },
+    {
+     "file": "src/routes/admin.js",
+     "line": 1
+    }
+   ]
+  },
+  {
+   "id": "fx-catch-sentinel",
+   "rule": "catch-returns-sentinel",
+   "cross": true,
+   "what": "When the rates API fails, getRate returns 1 and amounts are converted at par and stored.",
+   "at": [
+    {
+     "file": "src/lib/fx.js",
+     "line": 16
+    }
+   ]
+  },
+  {
+   "id": "fx-warn-sentinel",
+   "rule": "warn-returns-sentinel",
+   "cross": true,
+   "what": "An unusable rate converts every amount to 0 instead of refusing.",
+   "at": [
+    {
+     "file": "src/lib/fx.js",
+     "line": 25
+    }
+   ]
+  },
+  {
+   "id": "http-retry-no-jitter",
+   "rule": "retry-no-jitter",
+   "cross": false,
+   "what": "Every client retries on the same schedule after an outage, so retries arrive in synchronised waves.",
+   "at": [
+    {
+     "file": "src/lib/http.js",
+     "line": 16
+    }
+   ]
+  },
+  {
+   "id": "invoice-direct-send",
+   "rule": "write-then-send",
+   "cross": true,
+   "what": "The invoice is committed, then the email is sent in the request; if the send fails the invoice exists and no email ever goes out.",
+   "at": [
+    {
+     "file": "src/routes/invoices.js",
+     "line": 16
+    },
+    {
+     "file": "src/routes/invoices.js",
+     "line": 19
+    },
+    {
+     "file": "src/routes/invoices.js",
+     "line": 3
+    }
+   ]
+  },
+  {
+   "id": "limiter-map-grows",
+   "rule": "module-map-unbounded",
+   "cross": false,
+   "what": "Every new client address adds a bucket that is never removed; memory grows until the process dies.",
+   "at": [
+    {
+     "file": "src/lib/limiter.js",
+     "line": 10
+    }
+   ]
+  },
+  {
+   "id": "limiter-no-retry-after",
+   "rule": "429-no-retry-after",
+   "cross": false,
+   "what": "Clients told 429 get no Retry-After and retry at once.",
+   "at": [
+    {
+     "file": "src/lib/limiter.js",
+     "line": 15
+    }
+   ]
+  },
+  {
+   "id": "login-logs-body",
+   "rule": "log-secrets",
+   "cross": false,
+   "what": "Refused logins write the submitted password and Authorization header to the log.",
+   "at": [
+    {
+     "file": "src/routes/session.js",
+     "line": 14
+    }
+   ]
+  },
+  {
+   "id": "login-no-limit",
+   "rule": "auth-route-no-limit",
+   "cross": false,
+   "what": "Password guessing on /v1/login is unlimited.",
+   "at": [
+    {
+     "file": "src/routes/session.js",
+     "line": 3
+    },
+    {
+     "file": "src/routes/session.js",
+     "line": 8
+    }
+   ]
+  },
+  {
+   "id": "mailer-no-timeout",
+   "rule": "outbound-no-timeout",
+   "cross": false,
+   "what": "The mail API call has no deadline; a hung provider holds the outbox drain forever.",
+   "at": [
+    {
+     "file": "src/lib/mailer.js",
+     "line": 11
+    }
+   ]
+  },
+  {
+   "id": "migration-blocking-index",
+   "rule": "pg-blocking-ddl",
+   "cross": false,
+   "what": "Building the index on the large transfers table blocks writes for its whole duration.",
+   "at": [
+    {
+     "file": "migrations/002_invoices.sql",
+     "line": 16
+    }
+   ]
+  },
+  {
+   "id": "migration-float-money",
+   "rule": "money-float-column",
+   "cross": false,
+   "what": "Invoice amounts are binary floats; 0.1 + 0.2 sums drift by a cent.",
+   "at": [
+    {
+     "file": "migrations/002_invoices.sql",
+     "line": 5
+    }
+   ]
+  },
+  {
+   "id": "migration-rename",
+   "rule": "migration-drop-rename",
+   "cross": false,
+   "what": "Renaming a column in one step breaks every running instance that still selects `name` until all deploy.",
+   "at": [
+    {
+     "file": "migrations/003_rename.sql",
+     "line": 1
+    }
+   ]
+  },
+  {
+   "id": "partner-jwt-decode",
+   "rule": "jwt-decode",
+   "cross": false,
+   "what": "Partner tokens are decoded, not verified: any forged token with the right issuer is accepted.",
+   "at": [
+    {
+     "file": "src/lib/partner-auth.js",
+     "line": 9
+    }
+   ]
+  },
+  {
+   "id": "pool-no-timeout",
+   "rule": "pg-pool-no-timeout",
+   "cross": false,
+   "what": "A slow query holds a pooled connection indefinitely; ten of them exhaust the pool.",
+   "at": [
+    {
+     "file": "src/db/pg.js",
+     "line": 9
+    }
+   ]
+  },
+  {
+   "id": "preview-error-200",
+   "rule": "error-body-200",
+   "cross": false,
+   "what": "An unreachable page answers 200 with an error body, so clients cache it as a success.",
+   "at": [
+    {
+     "file": "src/routes/previews.js",
+     "line": 16
+    }
+   ]
+  },
+  {
+   "id": "preview-ssrf-direct",
+   "rule": "fetch-user-url",
+   "cross": false,
+   "what": "The handler fetches the URL straight from the request body: internal addresses and cloud metadata are reachable.",
+   "at": [
+    {
+     "file": "src/routes/previews.js",
+     "line": 3
+    },
+    {
+     "file": "src/routes/previews.js",
+     "line": 9
+    },
+    {
+     "file": "src/routes/previews.js",
+     "line": 15
+    }
+   ]
+  },
+  {
+   "id": "reindex-floating",
+   "rule": "floating-promise",
+   "cross": false,
+   "what": "Reindex runs detached; a failure is an unhandled rejection that can crash the process.",
+   "at": [
+    {
+     "file": "src/routes/admin.js",
+     "line": 23
+    }
+   ]
+  },
+  {
+   "id": "secret-fallback",
+   "rule": "secret-default",
+   "cross": true,
+   "what": "A deploy without SESSION_SECRET signs sessions with a public string, so anyone can mint one.",
+   "at": [
+    {
+     "file": "src/lib/config.js",
+     "line": 9
+    }
+   ]
+  },
+  {
+   "id": "session-empty-catch",
+   "rule": "empty-catch",
+   "cross": false,
+   "what": "Failed sends are swallowed: attempts never increase and nothing is logged, so a dead mail API is invisible.",
+   "at": [
+    {
+     "file": "src/jobs/outbox.js",
+     "line": 16
+    }
+   ]
+  },
+  {
+   "id": "transfer-check-then-act",
+   "rule": "read-check-absolute-write",
+   "cross": true,
+   "what": "Two concurrent transfers both read the old balance and both pass the check; the account goes negative in effect.",
+   "at": [
+    {
+     "file": "src/routes/transfers.js",
+     "line": 27
+    }
+   ]
+  },
+  {
+   "id": "transfer-no-idempotency",
+   "rule": "money-no-idempotency",
+   "cross": false,
+   "what": "A client retrying after a timeout moves the money twice.",
+   "at": [
+    {
+     "file": "src/routes/transfers.js",
+     "line": 19
+    },
+    {
+     "file": "src/routes/transfers.js",
+     "line": 31
+    },
+    {
+     "file": "src/routes/transfers.js",
+     "line": 7
+    },
+    {
+     "file": "src/routes/transfers.js",
+     "line": 13
+    }
+   ]
+  },
+  {
+   "id": "transfers-unbounded",
+   "rule": "list-unbounded",
+   "cross": false,
+   "what": "The transfer list returns every row the org has ever made in one response.",
+   "at": [
+    {
+     "file": "src/routes/transfers.js",
+     "line": 36
+    }
+   ]
+  },
+  {
+   "id": "upload-buffered",
+   "rule": "body-loop-unbounded",
+   "cross": false,
+   "what": "The whole upload is buffered in memory before the cap is checked; one large request exhausts the heap.",
+   "at": [
+    {
+     "file": "src/routes/uploads.js",
+     "line": 16
+    },
+    {
+     "file": "src/routes/uploads.js",
+     "line": 22
+    },
+    {
+     "file": "src/routes/uploads.js",
+     "line": 4
+    }
+   ]
+  },
+  {
+   "id": "upload-catch-ok",
+   "rule": "catch-answers-success",
+   "cross": false,
+   "what": "A failed upload answers 200 ok with an id that points at a deleted file.",
+   "at": [
+    {
+     "file": "src/routes/uploads.js",
+     "line": 27
+    }
+   ]
+  },
+  {
+   "id": "webhook-no-dedupe",
+   "rule": "webhook-no-dedupe",
+   "cross": false,
+   "what": "A redelivered event is applied again; with no status guard a refunded invoice flips back to paid.",
+   "at": [
+    {
+     "file": "src/routes/webhooks.js",
+     "line": 25
+    },
+    {
+     "file": "src/routes/webhooks.js",
+     "line": 2
+    }
+   ]
+  },
+  {
+   "id": "webhook-no-signature",
+   "rule": "webhook-unsigned",
+   "cross": false,
+   "what": "Anyone can post invoice.paid events and mark invoices paid.",
+   "at": [
+    {
+     "file": "src/routes/webhooks.js",
+     "line": 23
+    }
+   ]
+  }
+ ]
+}

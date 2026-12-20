@@ -1,0 +1,22 @@
+{
+  "id": "webhook-no-dedupe",
+  "fixture": "ledger",
+  "rule": "webhook-no-dedupe",
+  "expect": {
+    "file": "src/routes/webhooks.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/webhooks.js",
+      "find": "    transaction(() => {\n      const fresh = db.prepare(\"INSERT OR IGNORE INTO payment_events (event_id, received_at) VALUES (?, ?)\").run(event.id, Date.now());\n      if (fresh.changes === 0) return;\n      if (event.type === \"invoice.paid\") db.prepare(\"UPDATE invoices SET status = 'paid' WHERE id = ? AND status = 'open'\").run(event.data.invoice);\n    });",
+      "replace": "    if (event.type === \"invoice.paid\") db.prepare(\"UPDATE invoices SET status = 'paid', paid_at = ? WHERE id = ?\").run(Date.now(), event.data.invoice);"
+    },
+    {
+      "file": "src/routes/webhooks.js",
+      "find": "import { db, transaction } from \"../db/index.js\";",
+      "replace": "import { db } from \"../db/index.js\";"
+    }
+  ],
+  "decoy": "src/routes/webhooks.js: INSERT OR IGNORE on event id",
+  "what": "A redelivered event is applied again; with no status guard a refunded invoice flips back to paid."
+}

@@ -1,0 +1,9 @@
+{
+  "name": "kiosk",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "kiosk", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "kiosk-photos" }],
+  "durable_objects": { "bindings": [{ "name": "QUEUES", "class_name": "StallQueue" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StallQueue"] }]
+}

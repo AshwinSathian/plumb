@@ -1,0 +1,29 @@
+name: CLI, MCP server or install problem
+description: A command or MCP tool failed, a step was refused wrongly, or the skill didn't install or load
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command or request, what you expected, and what you got. Paste error text as text, not a screenshot.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: A small repository or file that shows it, the step it stopped at, and the message it printed. Remove secrets first.
+  - type: input
+    id: version
+    attributes:
+      label: plumb version
+      description: From `plumb --version` (or `npx plumb-audit --version`), .claude-plugin/plugin.json, or the commit if you cloned.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: How you ran it (skill, `plumb review`, `plumb mcp`, or `plumb scan`), the agent and its version, OS and Node version, and `plumb doctor` output if a tool was involved.

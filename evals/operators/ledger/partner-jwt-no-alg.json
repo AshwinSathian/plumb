@@ -1,0 +1,17 @@
+{
+  "id": "partner-jwt-no-alg",
+  "fixture": "ledger",
+  "rule": "jwt-verify-no-alg",
+  "expect": {
+    "file": "src/lib/partner-auth.js"
+  },
+  "edits": [
+    {
+      "file": "src/lib/partner-auth.js",
+      "find": "  return jwt.verify(token, partnerKey, { algorithms: [\"RS256\"], issuer: \"partners.ledger.example\", maxAge: \"5m\" });",
+      "replace": "  return jwt.verify(token, partnerKey);"
+    }
+  ],
+  "decoy": "src/lib/partner-auth.js: algorithms: [\"RS256\"]",
+  "what": "No algorithm pin and no issuer or age check on partner tokens."
+}

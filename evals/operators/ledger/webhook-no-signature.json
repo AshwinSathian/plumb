@@ -1,0 +1,17 @@
+{
+  "id": "webhook-no-signature",
+  "fixture": "ledger",
+  "rule": "webhook-unsigned",
+  "expect": {
+    "file": "src/routes/webhooks.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/webhooks.js",
+      "find": "    if (!authentic(raw, req.headers[\"payments-signature\"])) return res.status(401).json({ error: { code: \"bad_signature\", message: \"Signature check failed\" } });\n",
+      "replace": ""
+    }
+  ],
+  "decoy": "src/routes/webhooks.js: HMAC check with timingSafeEqual",
+  "what": "Anyone can post invoice.paid events and mark invoices paid."
+}

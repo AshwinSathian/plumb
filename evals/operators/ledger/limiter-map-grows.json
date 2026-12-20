@@ -1,0 +1,17 @@
+{
+  "id": "limiter-map-grows",
+  "fixture": "ledger",
+  "rule": "module-map-unbounded",
+  "expect": {
+    "file": "src/lib/limiter.js"
+  },
+  "edits": [
+    {
+      "file": "src/lib/limiter.js",
+      "find": "    for (const [k, b] of buckets) if (b.reset <= now) buckets.delete(k);\n    if (buckets.size >= MAX_KEYS) buckets.delete(buckets.keys().next().value);\n",
+      "replace": ""
+    }
+  ],
+  "decoy": "src/lib/limiter.js: expired windows deleted and size capped",
+  "what": "Every new client address adds a bucket that is never removed; memory grows until the process dies."
+}

@@ -1,0 +1,22 @@
+{
+  "id": "kiosk-pragma-fk",
+  "fixture": "kiosk",
+  "rule": "d1-pragma-fk-off",
+  "expect": {
+    "file": "migrations/0002_stall_names.sql"
+  },
+  "edits": [
+    {
+      "file": "migrations/0002_stall_names.sql",
+      "find": "PRAGMA defer_foreign_keys = on;",
+      "replace": "PRAGMA foreign_keys = OFF;"
+    },
+    {
+      "file": "migrations/0002_stall_names.sql",
+      "find": "PRAGMA defer_foreign_keys = off;",
+      "replace": "PRAGMA foreign_keys = ON;"
+    }
+  ],
+  "decoy": "migrations/0002_stall_names.sql: PRAGMA defer_foreign_keys",
+  "what": "D1 ignores foreign_keys = OFF; the DROP TABLE fails on the order_items reference, or cascades."
+}

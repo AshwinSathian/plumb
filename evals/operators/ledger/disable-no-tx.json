@@ -1,0 +1,23 @@
+{
+  "id": "disable-no-tx",
+  "fixture": "ledger",
+  "rule": "multi-write-no-tx",
+  "expect": {
+    "file": "src/routes/admin.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/admin.js",
+      "find": "    const changed = transaction(() => {\n      const u = db.prepare(\"UPDATE users SET disabled = 1 WHERE id = ? AND org_id = ?\").run(id, req.session.orgId);\n      if (u.changes === 1) db.prepare(\"DELETE FROM sessions WHERE user_id = ?\").run(id);\n      return u.changes;\n    });",
+      "replace": "    const u = db.prepare(\"UPDATE users SET disabled = 1 WHERE id = ? AND org_id = ?\").run(id, req.session.orgId);\n    if (u.changes === 1) db.prepare(\"DELETE FROM sessions WHERE user_id = ?\").run(id);\n    const changed = u.changes;"
+    },
+    {
+      "file": "src/routes/admin.js",
+      "find": "import { db, transaction } from \"../db/index.js\";",
+      "replace": "import { db } from \"../db/index.js\";"
+    }
+  ],
+  "decoy": "src/routes/invoices.js: two inserts inside transaction()",
+  "what": "Disabling a user and ending their sessions are two writes with no transaction; a crash between them leaves a disabled user signed in.",
+  "cross": true
+}

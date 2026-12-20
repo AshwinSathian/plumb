@@ -1,0 +1,10 @@
+{
+  "name": "kiosk",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Order taking for market stalls: a Worker, a D1 database and one Durable Object per stall queue.",
+  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy" },
+  "dependencies": { "drizzle-orm": "^0.44.0" },
+  "devDependencies": { "wrangler": "^4.40.0", "@cloudflare/workers-types": "^4.20251201.0" }
+}

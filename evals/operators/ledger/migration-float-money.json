@@ -1,0 +1,17 @@
+{
+  "id": "migration-float-money",
+  "fixture": "ledger",
+  "rule": "money-float-column",
+  "expect": {
+    "file": "migrations/002_invoices.sql"
+  },
+  "edits": [
+    {
+      "file": "migrations/002_invoices.sql",
+      "find": "  amount_cents BIGINT NOT NULL,\n  status",
+      "replace": "  amount DOUBLE PRECISION NOT NULL,\n  status"
+    }
+  ],
+  "decoy": "migrations/001_init.sql: balance_cents BIGINT",
+  "what": "Invoice amounts are binary floats; 0.1 + 0.2 sums drift by a cent."
+}

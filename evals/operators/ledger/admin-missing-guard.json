@@ -1,0 +1,19 @@
+{
+  "id": "admin-missing-guard",
+  "fixture": "ledger",
+  "rule": "sibling-guard",
+  "expect": {
+    "file": "src/routes/admin.js",
+    "text": "/v1/admin/reindex"
+  },
+  "edits": [
+    {
+      "file": "src/routes/admin.js",
+      "find": "  router.post(\"/v1/admin/reindex\", requireAuth, requireAdmin, async",
+      "replace": "  router.post(\"/v1/admin/reindex\", requireAuth, async"
+    }
+  ],
+  "decoy": "src/routes/admin.js: the other admin routes",
+  "what": "Any signed-in member can trigger an org-wide reindex.",
+  "cross": true
+}

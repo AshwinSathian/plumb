@@ -1,0 +1,25 @@
+name: Outdated or wrong rule
+description: A check or reference file says something its cited source no longer says
+labels: [rule]
+body:
+  - type: input
+    id: file
+    attributes:
+      label: Check id or file and line
+      description: For example `access.function-guard` or references/data.md:40
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source page
+      description: The URL of the cited source (RFC, OWASP page, vendor docs, paper) that disagrees.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: What the source says now
+      description: A short quote or summary, and the date you checked it.
+    validations:
+      required: true

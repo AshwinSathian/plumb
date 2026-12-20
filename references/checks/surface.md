@@ -1,0 +1,8 @@
+# surface
+
+Step 1 of 7. Map the system before judging it. Confirm the inventory (routes, consumers, cron jobs, webhooks, Durable Objects), add entries the engine missed, name the repo's guard identifiers in `guards`, and confirm the kept-on-purpose candidates that really are documented tradeoffs in `kept`. Restraint: most defects belong to later steps; report here only what is wrong with the surface itself.
+
+- `surface.unlisted-route` [http] [max Major] [Security] [code, spec] Every mounted route appears in the spec or the route catalogue. Breaks: an undocumented route escapes review, rate limits and deprecation. Except: the repo has no spec or catalogue at all. Source: references/surface.md "Inventory"
+- `surface.env-gated-guard` [all] [max Blocker] [Security] [code] No route is protected only by an environment check. Breaks: a wrong or missing NODE_ENV in production opens the route to anyone. Except: the route is excluded from the production build. Source: references/surface.md "Environment gates"
+- `surface.debug-route-exposed` [http] [max Major] [Security] [code] Docs, admin, metrics and debug routes carry a guard or are not mounted in production. Breaks: internal state and operations are reachable from the internet. Except: documentation that is deliberately public. Source: references/surface.md "Debug routes"
+- `surface.vulnerable-dependency` [all] [max Major] [Security] [code] No dependency in a lockfile has a published advisory with a fixed version the project has not taken. Breaks: a known, public exploit reaches the service through a library it ships. Except: the vulnerable code path is unreachable and the reason is recorded. Source: references/surface.md "Dependencies"

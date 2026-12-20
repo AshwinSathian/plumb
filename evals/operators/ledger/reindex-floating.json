@@ -1,0 +1,17 @@
+{
+  "id": "reindex-floating",
+  "fixture": "ledger",
+  "rule": "floating-promise",
+  "expect": {
+    "file": "src/routes/admin.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/admin.js",
+      "find": "    const count = await reindexSearch(req.session.orgId);\n    res.status(200).json({ reindexed: count });",
+      "replace": "    void reindexSearch(req.session.orgId);\n    res.status(202).json({ started: true });"
+    }
+  ],
+  "decoy": "src/jobs/outbox.js: drain().catch(...) inside a scheduled tick",
+  "what": "Reindex runs detached; a failure is an unhandled rejection that can crash the process."
+}

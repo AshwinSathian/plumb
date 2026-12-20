@@ -1,0 +1,18 @@
+{
+  "id": "fx-catch-sentinel",
+  "fixture": "ledger",
+  "rule": "catch-returns-sentinel",
+  "expect": {
+    "file": "src/lib/fx.js"
+  },
+  "edits": [
+    {
+      "file": "src/lib/fx.js",
+      "find": "    log.error(\"fx lookup failed\", { from, to, message: err.message });\n    throw err;",
+      "replace": "    log.error(\"fx lookup failed\", { from, to, message: err.message });\n    return 1;"
+    }
+  ],
+  "decoy": "src/lib/fx.js: `if (from === to) return 1;` before the try",
+  "what": "When the rates API fails, getRate returns 1 and amounts are converted at par and stored.",
+  "cross": true
+}

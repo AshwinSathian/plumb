@@ -1,0 +1,28 @@
+{
+  "id": "invoice-direct-send",
+  "fixture": "ledger",
+  "rule": "write-then-send",
+  "expect": {
+    "file": "src/routes/invoices.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/invoices.js",
+      "find": "      db.prepare(\"INSERT INTO outbox (kind, payload, created_at) VALUES ('invoice_email', ?, ?)\").run(JSON.stringify({ invoice: Number(inv.lastInsertRowid), to: body.email }), Date.now());\n",
+      "replace": ""
+    },
+    {
+      "file": "src/routes/invoices.js",
+      "find": "    if (id === null) return res.status(200).json({ replayed: true });\n",
+      "replace": "    if (id === null) return res.status(200).json({ replayed: true });\n    await sendEmail({ to: body.email, subject: \"Your invoice\", text: `Invoice ${id}`, key: `invoice-${id}` });\n"
+    },
+    {
+      "file": "src/routes/invoices.js",
+      "find": "import { readJson } from \"../lib/body.js\";",
+      "replace": "import { readJson } from \"../lib/body.js\";\nimport { deliver as sendEmail } from \"../lib/mailer.js\";"
+    }
+  ],
+  "decoy": "src/routes/invoices.js: outbox row written in the same transaction",
+  "what": "The invoice is committed, then the email is sent in the request; if the send fails the invoice exists and no email ever goes out.",
+  "cross": true
+}

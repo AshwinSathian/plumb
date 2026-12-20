@@ -1,0 +1,17 @@
+{
+  "id": "login-logs-body",
+  "fixture": "ledger",
+  "rule": "log-secrets",
+  "expect": {
+    "file": "src/routes/session.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/session.js",
+      "find": "      log.info(\"login refused\", { email_domain: String(body.email || \"\").split(\"@\")[1] });",
+      "replace": "      log.info(\"login refused\", { body: req.body ?? body, headers: req.headers });"
+    }
+  ],
+  "decoy": "src/lib/log.js: redacts authorization, cookie and password",
+  "what": "Refused logins write the submitted password and Authorization header to the log."
+}

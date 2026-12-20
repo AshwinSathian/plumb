@@ -1,0 +1,27 @@
+{
+  "id": "preview-ssrf-direct",
+  "fixture": "ledger",
+  "rule": "fetch-user-url",
+  "expect": {
+    "file": "src/routes/previews.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/previews.js",
+      "find": "import { assertPublicUrl } from \"../lib/net.js\";\n",
+      "replace": ""
+    },
+    {
+      "file": "src/routes/previews.js",
+      "find": "    let target;\n    try {\n      target = await assertPublicUrl(body.url);\n    } catch (err) {\n      return res.status(err.status || 400).json({ error: { code: \"bad_url\", message: err.message } });\n    }\n",
+      "replace": ""
+    },
+    {
+      "file": "src/routes/previews.js",
+      "find": "    const page = await fetch(target, { redirect: \"manual\", signal: AbortSignal.timeout(4000) }).catch(() => null);",
+      "replace": "    const target = new URL(body.url);\n    const page = await fetch(body.url, { signal: AbortSignal.timeout(4000) }).catch(() => null);"
+    }
+  ],
+  "decoy": "src/routes/previews.js: assertPublicUrl before fetch",
+  "what": "The handler fetches the URL straight from the request body: internal addresses and cloud metadata are reachable."
+}

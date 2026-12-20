@@ -1,0 +1,17 @@
+{
+  "id": "account-get-writes",
+  "fixture": "ledger",
+  "rule": "get-writes",
+  "expect": {
+    "file": "src/routes/accounts.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/accounts.js",
+      "find": "    if (!row) return res.status(404).json({ error: { code: \"not_found\", message: \"No such account\" } });\n    res.json(row);",
+      "replace": "    if (!row) return res.status(404).json({ error: { code: \"not_found\", message: \"No such account\" } });\n    db.prepare(\"UPDATE accounts SET name = trim(name) WHERE id = ?\").run(row.id);\n    res.json(row);"
+    }
+  ],
+  "decoy": "src/routes/invoices.js: GET that increments view_count",
+  "what": "A GET rewrites the account row; prefetchers and crawlers change data."
+}

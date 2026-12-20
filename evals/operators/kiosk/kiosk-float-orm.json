@@ -1,0 +1,22 @@
+{
+  "id": "kiosk-float-orm",
+  "fixture": "kiosk",
+  "rule": "money-float-orm",
+  "expect": {
+    "file": "src/schema.ts"
+  },
+  "edits": [
+    {
+      "file": "src/schema.ts",
+      "find": "  total: integer(\"total_cents\").notNull(),",
+      "replace": "  total: real(\"total\").notNull(),"
+    },
+    {
+      "file": "src/schema.ts",
+      "find": "import { sqliteTable, integer, text } from",
+      "replace": "import { sqliteTable, integer, text, real } from"
+    }
+  ],
+  "decoy": "src/schema.ts: price as integer cents",
+  "what": "Order totals are stored as floats."
+}

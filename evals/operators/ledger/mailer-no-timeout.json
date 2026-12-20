@@ -1,0 +1,17 @@
+{
+  "id": "mailer-no-timeout",
+  "fixture": "ledger",
+  "rule": "outbound-no-timeout",
+  "expect": {
+    "file": "src/lib/mailer.js"
+  },
+  "edits": [
+    {
+      "file": "src/lib/mailer.js",
+      "find": "    body: JSON.stringify({ to, subject, text }),\n    signal: AbortSignal.timeout(10_000),\n",
+      "replace": "    body: JSON.stringify({ to, subject, text }),\n"
+    }
+  ],
+  "decoy": "src/routes/previews.js: fetch with AbortSignal.timeout",
+  "what": "The mail API call has no deadline; a hung provider holds the outbox drain forever."
+}

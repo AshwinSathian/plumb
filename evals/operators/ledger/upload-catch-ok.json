@@ -1,0 +1,17 @@
+{
+  "id": "upload-catch-ok",
+  "fixture": "ledger",
+  "rule": "catch-answers-success",
+  "expect": {
+    "file": "src/routes/uploads.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/uploads.js",
+      "find": "      return res.status(seen > MAX_UPLOAD ? 413 : 400).json({ error: { code: \"upload_failed\", message: \"Upload did not complete\" } });",
+      "replace": "      return res.status(200).json({ ok: true, id: name });"
+    }
+  ],
+  "decoy": "src/lib/audit.js: best-effort catch that logs and continues",
+  "what": "A failed upload answers 200 ok with an id that points at a deleted file."
+}

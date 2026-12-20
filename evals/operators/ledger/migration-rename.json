@@ -1,0 +1,17 @@
+{
+  "id": "migration-rename",
+  "fixture": "ledger",
+  "rule": "migration-drop-rename",
+  "expect": {
+    "file": "migrations/003_rename.sql"
+  },
+  "edits": [
+    {
+      "file": "migrations/003_rename.sql",
+      "find": null,
+      "replace": "ALTER TABLE accounts RENAME COLUMN name TO display_name;\n"
+    }
+  ],
+  "decoy": "test/fixtures/kiosk/migrations/0002_stall_names.sql: table rebuild with rename",
+  "what": "Renaming a column in one step breaks every running instance that still selects `name` until all deploy."
+}

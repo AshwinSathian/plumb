@@ -1,0 +1,17 @@
+{
+  "id": "preview-error-200",
+  "fixture": "ledger",
+  "rule": "error-body-200",
+  "expect": {
+    "file": "src/routes/previews.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/previews.js",
+      "find": "    if (!page || !page.ok) return res.status(502).json({ error: { code: \"unreachable\", message: \"Could not fetch that page\" } });",
+      "replace": "    if (!page || !page.ok) return res.json({ error: \"unreachable\" });"
+    }
+  ],
+  "decoy": "src/routes/accounts.js: 404 with an error body",
+  "what": "An unreachable page answers 200 with an error body, so clients cache it as a success."
+}

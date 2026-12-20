@@ -1,0 +1,28 @@
+name: Wrong lead or inflated finding
+description: plumb flagged something that is fine, missed something a lead rule should catch, or rated it too high
+labels: [false-positive]
+body:
+  - type: textarea
+    id: finding
+    attributes:
+      label: The lead or finding
+      description: Paste the row from the report (id, impact, basis, proof, check, location), or the `plumb scan` line.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it's wrong
+      description: What the code actually does. For a false lead, a minimal snippet that triggers it; for a miss, a snippet that should have.
+    validations:
+      required: true
+  - type: input
+    id: stack
+    attributes:
+      label: Stack
+      description: For example "Express 5 + Postgres", "Cloudflare Workers + D1", "Next.js route handlers".
+  - type: input
+    id: model
+    attributes:
+      label: Model and plumb version
+      description: For example "Claude Opus 5.5, plumb 1.0.0, over MCP".

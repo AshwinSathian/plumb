@@ -1,0 +1,17 @@
+{
+  "id": "pool-no-timeout",
+  "fixture": "ledger",
+  "rule": "pg-pool-no-timeout",
+  "expect": {
+    "file": "src/db/pg.js"
+  },
+  "edits": [
+    {
+      "file": "src/db/pg.js",
+      "find": "    statement_timeout: 5_000,\n    idle_in_transaction_session_timeout: 10_000,\n",
+      "replace": ""
+    }
+  ],
+  "decoy": "src/db/pg.js before mutation: statement_timeout set",
+  "what": "A slow query holds a pooled connection indefinitely; ten of them exhaust the pool."
+}

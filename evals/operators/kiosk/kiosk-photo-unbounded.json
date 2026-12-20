@@ -1,0 +1,22 @@
+{
+  "id": "kiosk-photo-unbounded",
+  "fixture": "kiosk",
+  "rule": "upload-in-memory",
+  "expect": {
+    "file": "src/photos.ts"
+  },
+  "edits": [
+    {
+      "file": "src/photos.ts",
+      "find": "  const size = Number(request.headers.get(\"content-length\"));\n  if (!size || size > MAX_PHOTO) return Response.json({ error: { code: \"too_large\", message: \"Photos are capped at 2 MB\" } }, { status: 413 });\n",
+      "replace": ""
+    },
+    {
+      "file": "src/photos.ts",
+      "find": "const MAX_PHOTO = 2 * 1024 * 1024;\n\n",
+      "replace": ""
+    }
+  ],
+  "decoy": "src/photos.ts: content-length capped before formData()",
+  "what": "formData() buffers the whole upload in the isolate before any size check; one large request hits the memory limit."
+}

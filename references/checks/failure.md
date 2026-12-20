@@ -1,0 +1,13 @@
+# failure
+
+Step 6 of 7. What happens when something fails. Restraint: best-effort side work (telemetry, analytics, cache warming) may swallow its errors when the code says so.
+
+- `failure.success-on-failure` [all] [max Blocker] [Research] [code] A caught error on a path that changes state is never answered with success. Breaks: callers stop retrying while the data is half-written. Except: best-effort side work, commented as such. Source: references/failure.md "Success on failure"
+- `failure.sentinel-on-failure` [all] [max Blocker] [Research] [code] A failed lookup does not return a plausible default that is then stored or charged. Breaks: a wrong value, such as a rate of 1 or a price of 0, is persisted as if it were real. Except: a default that is only displayed. Source: references/failure.md "Sentinel values"
+- `failure.swallowed-catch` [all] [max Major] [Research] [code] No empty or log-only catch on a path that changes state. Breaks: the failure vanishes and nobody learns the write failed. Except: intentional and commented. Source: references/failure.md "Swallowed errors"
+- `failure.partial-failure-hidden` [all] [max Major] [Research] [code] A multi-step or batch operation that half-succeeds says which parts failed. Breaks: callers believe the whole operation succeeded. Except: all-or-nothing in one transaction. Source: references/failure.md "Partial failure"
+- `failure.floating-promise` [node] [max Major] [Research] [code] No un-awaited promise on a request path. Breaks: errors are lost and work races the response. Except: a waitUntil or task-queue wrapper. Source: references/failure.md "Floating promises"
+- `failure.config-fail-fast` [all] [max Major] [Research] [code] Required configuration is validated at boot. Breaks: the service starts, then fails on first use or runs with a wrong value. Except: none. Source: references/failure.md "Config at boot"
+- `failure.secret-default` [all] [max Blocker] [Security] [code] No fallback value is given for a secret or a connection string. Breaks: production runs with a known secret or against the wrong database. Except: a development-only branch that cannot run in production. Source: references/failure.md "Config at boot"
+- `failure.log-secrets-pii` [all] [max Major] [Security] [code] No secret, token or full request body is logged. Breaks: logs become a store of credentials and personal data. Except: redacted fields. Source: references/failure.md "Logs"
+- `failure.cached-rejection` [node] [max Major] [Research] [code] A failed connection attempt is not cached for the life of the process. Breaks: one failed connect fails every later request until restart. Except: none. Source: references/failure.md "Cached failures"

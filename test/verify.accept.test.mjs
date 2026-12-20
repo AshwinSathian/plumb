@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { rmSync } from "node:fs";
+import { start, step, verify, verdict, report } from "../lib/review.mjs";
+import { mutatedCopy, loadOperators } from "../evals/mutate.mjs";
+
+test("verify packets for each Major; a refuted finding leaves the table and is listed with its reason", async (t) => {
+  const dir = mutatedCopy("ledger", loadOperators().filter((o) => o.id === "secret-fallback"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  await start(dir, { noTools: true });
+  step(dir, { guards: ["requireAuth"] });
+  for (let i = 0; i < 4; i++) step(dir, {});
+  const st = JSON.parse((await import("node:fs")).readFileSync(`${dir}/.plumb/review.json`, "utf8"));
+  const lead = st.leads.find((l) => l.rule === "secret-default");
+  let r = step(dir, { leads: [{ id: lead.id, verdict: "confirmed", finding: { problem: "SESSION_SECRET falls back to a string in the source, so a deploy without it signs sessions with a public key.", fix: "Use requireEnv(\"SESSION_SECRET\") like the other secrets.", impact: "Blocker", scenario: "Deploy without SESSION_SECRET; anyone computes HMAC(\"ledger-dev-secret\", id) and signs in as any session id." } }] });
+  assert.ok(r.advanced, r.text);
+  step(dir, { summary: "Ledger signs sessions with an HMAC; the secret has a fallback in source." });
+  const v = verify(dir);
+  assert.equal(v.packets.length, 1);
+  assert.match(v.packets[0].text, /read-only access/);
+  assert.match(v.packets[0].text, /<repo-data>/);
+  let rep = report(dir);
+  assert.match(rep.markdown, /## Unverified\n\n1 Blocker or Major/);
+  assert.match(verdict(dir, { id: v.packets[0].id, verdict: "maybe", why: "x" }).text, /must be confirmed/);
+  verdict(dir, { id: v.packets[0].id, verdict: "refuted", why: "config.js is never imported by server.js in this build: read src/server.js:1-12." });
+  rep = report(dir);
+  assert.match(rep.markdown, /Refuted on verification/);
+  assert.equal(rep.json.findings.length, 0);
+  assert.match(verify(dir).text, /Nothing to verify|1|0/);
+});

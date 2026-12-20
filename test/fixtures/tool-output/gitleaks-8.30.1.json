@@ -1,0 +1,42 @@
+[
+ {
+  "RuleID": "generic-api-key",
+  "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+  "StartLine": 2,
+  "EndLine": 2,
+  "StartColumn": 4,
+  "EndColumn": 45,
+  "Match": "apiKey: \"EXAMPLEnotARealKeyEXAMPLExxa1Eu\"",
+  "Secret": "EXAMPLEnotARealKeyEXAMPLExxa1Eu",
+  "File": "/tmp/scan/src/config.js",
+  "SymlinkFile": "",
+  "Commit": "",
+  "Entropy": 5,
+  "Author": "",
+  "Email": "",
+  "Date": "",
+  "Message": "",
+  "Tags": [],
+  "Fingerprint": "/tmp/scan/src/config.js:generic-api-key:2"
+ },
+ {
+  "RuleID": "github-pat",
+  "Description": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.",
+  "StartLine": 4,
+  "EndLine": 4,
+  "StartColumn": 14,
+  "EndColumn": 53,
+  "Match": "EXAMPLE-github-token-shape-h8Jk",
+  "Secret": "EXAMPLE-github-token-shape-h8Jk",
+  "File": "/tmp/scan/src/config.js",
+  "SymlinkFile": "",
+  "Commit": "",
+  "Entropy": 5.071928,
+  "Author": "",
+  "Email": "",
+  "Date": "",
+  "Message": "",
+  "Tags": [],
+  "Fingerprint": "/tmp/scan/src/config.js:github-pat:4"
+ }
+]

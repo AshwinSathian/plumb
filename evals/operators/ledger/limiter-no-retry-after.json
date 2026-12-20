@@ -1,0 +1,17 @@
+{
+  "id": "limiter-no-retry-after",
+  "fixture": "ledger",
+  "rule": "429-no-retry-after",
+  "expect": {
+    "file": "src/lib/limiter.js"
+  },
+  "edits": [
+    {
+      "file": "src/lib/limiter.js",
+      "find": "      res.set(\"Retry-After\", String(Math.ceil((b.reset - now) / 1000)));\n",
+      "replace": ""
+    }
+  ],
+  "decoy": "src/lib/limiter.js: 429 with Retry-After",
+  "what": "Clients told 429 get no Retry-After and retry at once."
+}

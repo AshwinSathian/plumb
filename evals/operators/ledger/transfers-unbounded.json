@@ -1,0 +1,17 @@
+{
+  "id": "transfers-unbounded",
+  "fixture": "ledger",
+  "rule": "list-unbounded",
+  "expect": {
+    "file": "src/routes/transfers.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/transfers.js",
+      "find": "    const limit = Math.min(Number(req.query.get(\"limit\")) || 20, MAX_PAGE);\n    const rows = db.prepare(\"SELECT id, from_id, to_id, amount_cents, created_at FROM transfers WHERE org_id = ? ORDER BY id DESC LIMIT ?\").all(req.session.orgId, limit);",
+      "replace": "    const rows = db.prepare(\"SELECT id, from_id, to_id, amount_cents, created_at FROM transfers WHERE org_id = ? ORDER BY id DESC\").all(req.session.orgId);"
+    }
+  ],
+  "decoy": "src/routes/accounts.js: list with LIMIT and cursor",
+  "what": "The transfer list returns every row the org has ever made in one response."
+}

@@ -1,0 +1,10 @@
+{
+  "note": "plumb never installs these. Versions are the ones the adapters were tested against; install from the project's own release page and check the checksum it publishes.",
+  "tools": {
+    "gitleaks": { "version": "8.30.1", "install": "brew install gitleaks, or a release from https://github.com/gitleaks/gitleaks/releases (check its checksums.txt)", "tested_output": "test/fixtures/tool-output/gitleaks-8.30.1.json" },
+    "osv-scanner": { "version": "2.7.1", "install": "brew install osv-scanner, or a release from https://github.com/google/osv-scanner/releases (check its checksums)", "tested_output": "test/fixtures/tool-output/osv-scanner-2.7.1.json" },
+    "squawk": { "version": null, "install": "https://github.com/sbdchd/squawk/releases (no adapter yet)" },
+    "oasdiff": { "version": null, "install": "https://github.com/oasdiff/oasdiff/releases (no adapter yet)" },
+    "vacuum": { "version": null, "install": "https://github.com/daveshanley/vacuum/releases (no adapter yet)" }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "fx-warn-sentinel",
+  "fixture": "ledger",
+  "rule": "warn-returns-sentinel",
+  "expect": {
+    "file": "src/lib/fx.js"
+  },
+  "edits": [
+    {
+      "file": "src/lib/fx.js",
+      "find": "    log.warn(\"fx rate rejected\", { from, to, rate });\n    throw new Error(\"unusable fx rate\");",
+      "replace": "    log.warn(\"fx rate rejected\", { from, to, rate });\n    return 0;"
+    }
+  ],
+  "decoy": "src/lib/fx.js: `if (from === to) return 1;`",
+  "what": "An unusable rate converts every amount to 0 instead of refusing.",
+  "cross": true
+}

@@ -1,0 +1,17 @@
+{
+  "id": "session-empty-catch",
+  "fixture": "ledger",
+  "rule": "empty-catch",
+  "expect": {
+    "file": "src/jobs/outbox.js"
+  },
+  "edits": [
+    {
+      "file": "src/jobs/outbox.js",
+      "find": "    } catch (err) {\n      db.prepare(\"UPDATE outbox SET attempts = attempts + 1 WHERE id = ?\").run(row.id);\n      log.warn(\"outbox send failed\", { id: row.id, message: err.message });\n    }",
+      "replace": "    } catch {}"
+    }
+  ],
+  "decoy": "src/lib/audit.js: catch marked best-effort",
+  "what": "Failed sends are swallowed: attempts never increase and nothing is logged, so a dead mail API is invisible."
+}

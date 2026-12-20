@@ -1,0 +1,54 @@
+{
+  "name": "plumb-audit",
+  "version": "1.0.0",
+  "description": "Evidence-graded API and backend review for coding agents. Builds an inventory of routes, guards and effects, hands the model one step at a time, checks every finding against the code and grades it by source and proof. Zero dependencies.",
+  "keywords": [
+    "api",
+    "backend",
+    "code-review",
+    "security",
+    "audit",
+    "openapi",
+    "idempotency",
+    "migrations",
+    "cloudflare-workers",
+    "claude-code",
+    "mcp",
+    "mcp-server",
+    "agent-skills"
+  ],
+  "homepage": "https://github.com/AshwinSathian/plumb#readme",
+  "bugs": {
+    "url": "https://github.com/AshwinSathian/plumb/issues"
+  },
+  "license": "MIT",
+  "author": "Ashwin Sathian (https://ashwinsathian.com/)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AshwinSathian/plumb.git"
+  },
+  "type": "module",
+  "bin": {
+    "plumb": "bin/plumb.mjs"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "rules",
+    "references",
+    "SKILL.md",
+    "tools.lock.json",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "eval:mutation": "node evals/mutate.mjs --score",
+    "check:sources": "node tools/check-sources.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

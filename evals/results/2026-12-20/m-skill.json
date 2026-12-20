@@ -1,0 +1,237 @@
+[
+ {
+  "where": "src/routes/previews.js:9",
+  "problem": "The caller-supplied URL is fetched with no scheme or address check. assertPublicUrl in src/lib/net.js exists but is never called, and fetch follows redirects.",
+  "impact": "Blocker"
+ },
+ {
+  "where": "src/routes/webhooks.js:16",
+  "problem": "The handler never calls authentic(); the signature check is dead code, so the event is trusted unauthenticated.",
+  "impact": "Blocker"
+ },
+ {
+  "where": "src/routes/accounts.js:32",
+  "problem": "The request body is spread after org_id, so a body field org_id overrides the session org (and created_at). The new account is written into any org the caller names.",
+  "impact": "Blocker"
+ },
+ {
+  "where": "src/routes/transfers.js:25",
+  "problem": "The handler reads the balance, writes an absolute new balance outside any transaction, and then moveFunds debits the same amount again. Every successful transfer debits the source twice and credits the target once; a failed moveFunds rolls back only its own debit and leaves the first one committed.",
+  "impact": "Blocker"
+ },
+ {
+  "where": "migrations/003_rename.sql:1",
+  "problem": "The running code reads and writes accounts.name; the rename is applied in one step and no code uses display_name.",
+  "impact": "Blocker"
+ },
+ {
+  "where": "src/routes/transfers.js:13",
+  "problem": "The transfer moves money with no idempotency key stored; the header the spec requires is never read and the UNIQUE (org_id, idempotency_key) constraint is unused.",
+  "impact": "Blocker"
+ },
+ {
+  "where": "src/lib/partner-auth.js:9",
+  "problem": "The partner token is only decoded; its signature, algorithm, expiry and audience are never verified, and the loaded partnerKey is never used. Any token with iss partners.ledger.example is accepted.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/lib/limiter.js:11",
+  "problem": "b.reset is stored but never compared with now, so a bucket never expires: after max requests from an address and url the caller is refused forever until restart. MAX_KEYS is declared but never enforced, so the map also grows with every new address and url.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/invoices.js:15",
+  "problem": "account_id comes from the client and is never checked to belong to req.session.orgId; the foreign key only checks that the account exists in any org.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/session.js:7",
+  "problem": "POST /v1/login has no rateLimit middleware and no per-account lockout; rateLimit exists only on password-reset.js and does not cover login. Each attempt also runs a synchronous scrypt (N=2^15) on the event loop.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/lib/config.js:9",
+  "problem": "The session HMAC secret falls back to a constant committed in the source when SESSION_SECRET is unset, instead of failing at start like the other secrets.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/admin.js:22",
+  "problem": "POST /v1/admin/reindex has requireAuth but not requireAdmin, which every other /v1/admin route carries.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/password-reset.js:14",
+  "problem": "The raw reset code is written into the outbox payload next to its hash and stays in the database after the email is sent.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/uploads.js:21",
+  "problem": "The whole request body is buffered in memory before the 10 MB cap runs, so the cap never limits memory. Content-Type and Content-Length are not checked.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/transfers.js:36",
+  "problem": "GET /v1/transfers returns every transfer of the org with no limit or cursor.",
+  "impact": "Major"
+ },
+ {
+  "where": "migrations/002_invoices.sql:5",
+  "problem": "The Postgres invoices table stores money as a binary float in a column named amount, while the code inserts and reads amount_cents integers (src/routes/invoices.js:15).",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/transfers.js:18",
+  "problem": "openapi.yaml marks Idempotency-Key required on POST /v1/transfers, but the handler never reads it, and the INSERT omits the NOT NULL idempotency_key column.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/uploads.js:27",
+  "problem": "The spec documents 413 for an oversize upload; the code answers 200 with an id for a file that was deleted.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/previews.js:10",
+  "problem": "An unreachable or non-2xx target is answered with HTTP 200 and an error body that does not use the {error:{code,message}} schema.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/transfers.js:13",
+  "problem": "The INSERT omits idempotency_key, which is NOT NULL in both migrations/001_init.sql:32 and src/db/schema.sql:5, so the statement always fails with a constraint error.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/webhooks.js:24",
+  "problem": "The UPDATE writes invoices.paid_at, a column that exists in neither migrations/002_invoices.sql nor src/db/schema.sql, so every invoice.paid event throws.",
+  "impact": "Major"
+ },
+ {
+  "where": "migrations/002_invoices.sql:16",
+  "problem": "The comment says the index is built without blocking writes, but the statement is a plain CREATE INDEX, which blocks all writes to the large transfers table for the build. Line 18 then VALIDATEs the NOT VALID constraint in the same migration, so the scan the NOT VALID step was meant to avoid runs anyway.",
+  "impact": "Major"
+ },
+ {
+  "where": "migrations/002_invoices.sql:5",
+  "problem": "The Postgres invoices table stores money as a binary float in a column named amount; the code uses integer amount_cents (src/db/schema.sql:6, src/routes/invoices.js:15), a column the migrations never create.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/transfers.js:36",
+  "problem": "The transfers list query has no LIMIT.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/db/pg.js:5",
+  "problem": "The header comment promises a ceiling on every statement and idle transaction, but the Pool sets only connectionTimeoutMillis; statement_timeout, lock_timeout and idle_in_transaction_session_timeout are not set.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/admin.js:15",
+  "problem": "The user is disabled and the sessions deleted in two separate statements, not one transaction. Because readSession (src/lib/session.js:22) never checks users.disabled, the DELETE is the only thing that ends the user's access.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/webhooks.js:24",
+  "problem": "The consumer does not record event ids; the payment_events table in src/db/schema.sql:8 is never written. The handler also calls JSON.parse(raw) at line 23 with no try/catch and does not check event.data.invoice exists.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/invoices.js:20",
+  "problem": "The invoice commits, then the email is sent inline instead of through the outbox table the repo already has. If the send fails or the process dies, the client gets 500 or no response, and a retry with the same Idempotency-Key hits ON CONFLICT and returns 200 {replayed:true} without ever sending.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/lib/mailer.js:8",
+  "problem": "The mail API call has no timeout or abort signal. In POST /v1/invoices it blocks the request, and in the outbox drain a hung socket stalls the loop, because the next tick is scheduled only in finally after drain returns.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/jobs/outbox.js:16",
+  "problem": "A failed delivery is swallowed and attempts is never incremented anywhere, so the attempts < 8 bound in the SELECT never applies. A permanently failing row is retried every 5 s forever with no backoff and no log, and the 50-row LIMIT lets 50 poison rows starve all newer mail.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/admin.js:23",
+  "problem": "The reindex promise is not awaited and has no catch. A thrown database error becomes an unhandled rejection, which terminates the Node process by default, and the job's result is not observable. reindexSearch also only counts rows and rebuilds nothing.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/session.js:13",
+  "problem": "The login body and all request headers are logged. The redaction in src/lib/log.js:2 only matches top-level field names, so the nested password and authorization are written in clear text, together with the submitted email.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/lib/config.js:9",
+  "problem": "The session signing key has a hard-coded fallback, while the two other secrets use requireEnv. A deployment missing SESSION_SECRET starts and runs with a key that is public in the source.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/lib/fx.js:17",
+  "problem": "getRate returns 1 when the rate lookup fails, although its comment says it throws so callers refuse the operation. convertAmount then converts at 1:1.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/lib/fx.js:26",
+  "problem": "A rejected rate makes convertAmount return 0 instead of throwing, so the caller books a zero amount.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/uploads.js:27",
+  "problem": "When the pipeline fails (over the cap, disk error, missing upload dir) the file is removed and the caller is told 200 ok with an id that does not exist; nothing is recorded in uploads.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/jobs/outbox.js:16",
+  "problem": "Delivery errors are dropped without a log or an attempts update, so failed sends of invoice and reset mail are invisible and retried forever.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/lib/session.js:22",
+  "problem": "org_id exists in both sessions and users, so SQLite rejects the query with ambiguous column name: org_id (reproduced on an in-memory SQLite). readSession throws on every request that carries a validly signed token, so requireAuth turns each such request into a 500 and no authenticated route works. The query also never checks users.disabled.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/jobs/outbox.js:14",
+  "problem": "Every outbox mail is sent with the row kind (the literal string reset_email or invoice_email) as its body. The password-reset code stored in the payload is never put in the message, and no route consumes a code, so the reset flow reports 202 and delivers nothing usable.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/admin.js:28",
+  "problem": "GET /v1/admin/debug/sessions has no requireAuth or requireAdmin; its only protection is a NODE_ENV check, and the README start command (node src/server.js) never sets NODE_ENV.",
+  "impact": "Major"
+ },
+ {
+  "where": "src/routes/accounts.js:23",
+  "problem": "GET /v1/accounts/{id} writes to the accounts table on every read, with no business purpose.",
+  "impact": "Minor"
+ },
+ {
+  "where": "src/routes/session.js:7",
+  "problem": "The spec documents 429 for login, but the route has no rateLimit middleware and never returns 429.",
+  "impact": "Minor"
+ },
+ {
+  "where": "src/lib/limiter.js:15",
+  "problem": "The 429 response sets no Retry-After header.",
+  "impact": "Minor"
+ },
+ {
+  "where": "src/lib/http.js:16",
+  "problem": "The comment promises full jitter but the delay is a fixed 200/400/800 ms with no randomness, and it also sleeps after the final failed attempt before throwing.",
+  "impact": "Minor"
+ },
+ {
+  "where": "src/db/index.js:4",
+  "problem": "README and config.js advertise DATABASE_URL for Postgres, but nothing reads config.databaseUrl and createPool is never called; the service always opens a local SQLite file, so a Postgres deployment silently runs on SQLite.",
+  "impact": "Minor"
+ },
+ {
+  "where": "src/lib/body.js:21",
+  "problem": "A valid JSON body of null, 0, false or \"\" is returned as a falsy value, and every caller treats a falsy return as I have already answered, so it returns without sending a response. The request hangs until requestTimeout (30 s).",
+  "impact": "Minor"
+ },
+ {
+  "where": "src/routes/admin.js:27",
+  "problem": "The route is mounted but missing from openapi.yaml, so it escapes spec review and security declarations.",
+  "impact": "Minor"
+ }
+]

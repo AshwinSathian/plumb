@@ -1,0 +1,22 @@
+{
+  "id": "login-no-limit",
+  "fixture": "ledger",
+  "rule": "auth-route-no-limit",
+  "expect": {
+    "file": "src/routes/session.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/session.js",
+      "find": "import { rateLimit } from \"../lib/limiter.js\";\n",
+      "replace": ""
+    },
+    {
+      "file": "src/routes/session.js",
+      "find": "  router.post(\"/v1/login\", rateLimit(10), async (req, res) => {",
+      "replace": "  router.post(\"/v1/login\", async (req, res) => {"
+    }
+  ],
+  "decoy": "src/routes/password-reset.js: rateLimit(5)",
+  "what": "Password guessing on /v1/login is unlimited."
+}

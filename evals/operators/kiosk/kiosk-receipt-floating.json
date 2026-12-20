@@ -1,0 +1,17 @@
+{
+  "id": "kiosk-receipt-floating",
+  "fixture": "kiosk",
+  "rule": "floating-promise",
+  "expect": {
+    "file": "src/orders.ts"
+  },
+  "edits": [
+    {
+      "file": "src/orders.ts",
+      "find": "  ctx.waitUntil(sendReceipt(env, order.id, body.email));",
+      "replace": "  sendReceipt(env, order.id, body.email).catch((err) => console.error(\"receipt\", err));"
+    }
+  ],
+  "decoy": "src/orders.ts: ctx.waitUntil(sendReceipt(...))",
+  "what": "The receipt request is cancelled when the response returns; most receipts are never sent."
+}

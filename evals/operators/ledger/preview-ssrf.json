@@ -1,0 +1,27 @@
+{
+  "id": "preview-ssrf",
+  "fixture": "ledger",
+  "rule": "fetch-user-url-var",
+  "expect": {
+    "file": "src/routes/previews.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/previews.js",
+      "find": "import { assertPublicUrl } from \"../lib/net.js\";\n",
+      "replace": ""
+    },
+    {
+      "file": "src/routes/previews.js",
+      "find": "    let target;\n    try {\n      target = await assertPublicUrl(body.url);\n    } catch (err) {\n      return res.status(err.status || 400).json({ error: { code: \"bad_url\", message: err.message } });\n    }\n",
+      "replace": "    const target = new URL(body.url);\n"
+    },
+    {
+      "file": "src/routes/previews.js",
+      "find": "    const page = await fetch(target, { redirect: \"manual\", signal: AbortSignal.timeout(4000) }).catch(() => null);",
+      "replace": "    const page = await fetch(target, { signal: AbortSignal.timeout(4000) }).catch(() => null);"
+    }
+  ],
+  "decoy": "src/routes/previews.js: assertPublicUrl before fetch",
+  "what": "Any signed-in user can make the server fetch http://169.254.169.254/ or internal hosts."
+}

@@ -1,0 +1,5 @@
+node_modules/
+.plumb/
+# Names unfixed defects in other repos. Never commit.
+docs/plans/plumb-1/private/
+evals/private/

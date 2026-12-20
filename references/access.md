@@ -1,0 +1,180 @@
+# Access
+
+Who may touch which object, function, tenant and credential in a backend or API, and what the code looks like when that check is missing.
+
+## Object scope
+
+API1:2023 Broken Object Level Authorization covers this. An API that loads a record by a client-supplied ID must check that the logged-in user may act on that record. The check belongs in every function that uses client input to reach a record. OWASP says that comparing the session's user ID with the ID parameter is not enough on its own, because it covers only a small subset of cases. The Multi-Tenant cheat sheet says to enforce ownership "at a boundary traversed by every tenant-owned access path", and it names row-level security as one way to do it.
+
+In code: `const doc = await db.doc.findUnique({ where: { id: req.params.id } })` with no owner or tenant condition and no policy check afterwards.
+
+Not a defect when: the scope is enforced on every path to that table, for example by a Postgres RLS policy under a non-bypass role, a repository base class that adds the owner filter, or middleware that runs on every such route.
+
+Verified: 2026-12-20 https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/
+Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html
+
+## Function guards
+
+API5:2023 Broken Function Level Authorization covers this. OWASP says enforcement "should deny all access by default, requiring explicit grants to specific roles for access to every function". Administrative functions are the main target. Do not judge whether a route is admin-only from its URL path, because admin endpoints often sit next to regular ones under paths like `/api/users`. A user who switches the HTTP method, for example from GET to DELETE, should not reach an action they lack rights to. The Authorization cheat sheet lists "Deny by Default" and "Validate the Permissions on Every Request".
+
+In code: `router.post('/api/invites/new', createInvite)` in a router whose admin routes elsewhere carry `requireRole('admin')`.
+
+Not a defect when: a router-level or framework-level guard that covers the route is applied before the handler runs, or the route is meant to be public and is documented as public.
+
+Verified: 2026-12-20 https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/
+Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
+
+## Sibling guards
+
+A common shape of API5:2023 is one route that lacks the guard its siblings carry. The route is usually added later and misses the shared wrapper. OWASP asks for "a consistent and easy-to-analyze authorization module that is invoked from all your business functions". It warns that admin endpoints often live under the same paths as regular ones. It also says administrative functions inside a regular controller need their own role checks. This tool detects the shape by comparing guard identifiers across a route group.
+
+In code: in `users.ts`, `GET /users/:id`, `PATCH /users/:id` and `DELETE /users/:id` all pass through `requireAuth`, while `POST /users/:id/export` was added later without it.
+
+Not a defect when: the odd route is public by design, such as login or a health check, or a guard applied at the mount point covers it.
+
+Verified: 2026-12-20 https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/
+
+## Tenancy
+
+Tenant context should come from server-verified identity. The OWASP Multi-Tenant cheat sheet says to treat client-supplied tenant identifiers "as selectors only" and to verify that the authenticated principal belongs to the selected tenant. A header such as `X-Tenant-ID` is untrusted input. The tenant must be part of every cache key whose value varies by tenant. Queue messages must carry tenant context from the authenticated producer, and consumers must re-check it. Storage should be partitioned per tenant, with an exact prefix boundary such as `tenants/acme/` and not `tenants/acme`. The cheat sheet lists privilege escalation across tenants through admin functions as a threat.
+
+In code: `const tenantId = req.headers['x-tenant-id']; cache.get("user:" + userId)`. The tenant is taken from the request with no membership check, and the cache key leaves out the tenant.
+
+Not a defect when: the request's tenant selector is checked against the caller's verified memberships before use, or the cached value really is global.
+
+Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html
+Verified: 2026-12-20 https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/
+
+## Webhooks
+
+Recompute the signature over the raw request body before parsing it. Stripe and Standard Webhooks both warn that parsing and re-serializing JSON breaks verification. Compare signatures in constant time. GitHub says: "Never use a plain == operator", and it suggests `crypto.timingSafeEqual`. Reject deliveries whose signed timestamp falls outside a tolerance. Stripe's libraries default to 5 minutes and Stripe warns against a tolerance of 0. Store event IDs and skip repeats, because a valid signature alone does not stop a replay. GitHub signs the body only, so for GitHub there is no authenticated timestamp to check.
+
+In code: `app.use(express.json())` runs before the webhook route, then `if (sig === hmac(JSON.stringify(req.body)))`.
+
+Not a defect when: the provider's official verification library is called with the raw body, for example `stripe.webhooks.constructEvent(rawBody, sig, secret)`.
+
+Verified: 2026-12-20 https://raw.githubusercontent.com/standard-webhooks/standard-webhooks/main/spec/standard-webhooks.md
+Verified: 2026-12-20 https://docs.stripe.com/webhooks
+Verified: 2026-12-20 https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries
+Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Webhook_Security_Cheat_Sheet.html
+
+## SSRF
+
+API7:2023 Server Side Request Forgery covers this. OWASP advises allow lists of URL schemes and ports where possible, and says to disable HTTP redirections. Where any external host must be reachable, the SSRF Prevention cheat sheet says to resolve all A and AAAA records. Reject loopback, link-local, private, multicast and other special-purpose addresses. Then connect only to the validated IP, because a second DNS lookup allows DNS rebinding. Cloud metadata lives at 169.254.169.254, inside link-local 169.254.0.0/16. Allow only the HTTP or HTTPS protocol.
+
+In code: `await fetch(req.body.url)`, or `axios.get(userUrl)` with redirects left on.
+
+Not a defect when: the host is matched exactly against a fixed allow list and the request is built from the allow-list entry, or the fetch goes through an egress proxy that enforces these rules.
+
+Verified: 2026-12-20 https://owasp.org/API-Security/editions/2023/en/0xa7-server-side-request-forgery/
+Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+
+## JWT
+
+RFC 8725 §2.1 describes attackers who switch `alg` to "none" or from RS256 to HS256. Under §3.1, libraries must let the caller fix the allowed algorithms and must use no others. Under §3.2, libraries SHOULD NOT accept "none" unless the caller asks for it. Under §3.8, the keys must belong to the `iss` issuer. Under §3.9, `aud` must be validated when an issuer serves several audiences. §3.10 warns that `kid`, `jku` and `x5u` are untrusted input. In jsonwebtoken, `jwt.decode` "will not verify whether the signature is valid". `jwt.verify` checks `exp` unless `ignoreExpiration` is set. It checks `aud` and `iss` only when the `audience` and `issuer` options are given.
+
+In code: `const user = jwt.decode(token)` used for authorization, or `jwt.verify(token, key)` with no `algorithms`, `audience` or `issuer` options.
+
+Not a defect when: `decode` is used only to read `kid` before a `verify` call that pins `algorithms`.
+
+Verified: 2026-12-20 https://www.rfc-editor.org/rfc/rfc8725.txt
+Verified: 2026-12-20 https://raw.githubusercontent.com/auth0/node-jsonwebtoken/master/README.md
+
+## Token storage
+
+If an attacker can read the store, plaintext tokens can be reused. The OWASP Session Management cheat sheet says to store a one-way verifier when read-only disclosure of the store is in scope, and that a fast hash such as SHA-256 is enough for high-entropy random tokens. The Multi-Tenant cheat sheet says to return a tenant API credential once and store only its hash. The Forgot Password cheat sheet requires reset tokens to be stored securely, used once and given an expiry. RFC 9700 §4.14 describes refresh token rotation. Each refresh issues a new token and invalidates the old one. If an invalidated token is presented, the server revokes the active token. Public clients must use either rotation or sender-constrained tokens (§2.2.2).
+
+In code: `await db.apiKey.create({ data: { key: rawKey } })`, or a refresh handler that issues a new token and leaves the old one valid.
+
+Not a defect when: the stored value is a hash or a ciphertext and the plaintext is shown to the user only once.
+
+Verified: 2026-12-20 https://www.rfc-editor.org/rfc/rfc9700.txt
+Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html
+Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
+
+## Password hashing
+
+The OWASP Password Storage cheat sheet currently says:
+
+- Argon2id: at least 19 MiB of memory, an iteration count of 2 and 1 degree of parallelism.
+- scrypt, if Argon2id is not available: a CPU/memory cost of at least 2^17, a block size of 8 (1024 bytes) and a parallelization parameter of 1.
+- bcrypt, for legacy systems: a work factor of 10 or more and a password limit of 72 bytes.
+- PBKDF2, when FIPS-140 compliance is required: 600,000 iterations with HMAC-SHA-256. The page also lists 220,000 iterations for HMAC-SHA512.
+
+These parameters make each guess slow for an attacker who steals the hashes.
+
+In code: `crypto.createHash('sha256').update(pw)`, `bcrypt.hash(pw, 8)`, or `pbkdf2Sync(pw, salt, 10000, 32, 'sha256')`.
+
+Not a defect when: the parameters meet these minimums, or an identity provider stores the passwords.
+
+Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+
+## Rate limits
+
+API4:2023 says to limit how often one client or user can run a single operation, for example validating an OTP or requesting password recovery. It also says to set spending limits on providers such as SMS. API6:2023 covers flows that hurt the business when automated. It lists defences such as device fingerprinting, human detection and non-human pattern analysis. The Authentication cheat sheet ties failed-login counters to the account, not the source IP. It also warns that a lockout can be abused to deny service to other users. Under MDN's guidance, security uses of `X-Forwarded-For` must take only the addresses added by trusted proxies, counted from the rightmost entry. In Express, setting `trust proxy` to `true` takes the leftmost entry, which a client can set.
+
+In code: `app.post('/login', login)` with no limiter, or `app.set('trust proxy', true)` used to key a limiter.
+
+Not a defect when: the limit is enforced upstream, at a gateway or WAF, for that route.
+
+Verified: 2026-12-20 https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/
+Verified: 2026-12-20 https://owasp.org/API-Security/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/
+Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+Verified: 2026-12-20 https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For
+Verified: 2026-12-20 https://expressjs.com/en/guide/behind-proxies.html
+
+## Limiter state
+
+API4:2023 counts a missing or badly set "maximum allocable memory" as a vulnerability. A rate limiter or counter keyed by a value the caller picks, such as a username, email or IP, creates one entry per distinct value. If entries never expire and the map has no cap, an attacker who sends fresh keys grows memory or storage without bound. That exhausts the resource the limiter was meant to protect. Each entry needs a TTL, or the structure needs a size cap with eviction.
+
+In code: `const hits = new Map(); hits.set(req.body.email, (hits.get(req.body.email) ?? 0) + 1)` with no deletion or sweep.
+
+Not a defect when: the store expires keys, for example Redis `INCR` with `EXPIRE`, or an LRU with a maximum size.
+
+Verified: 2026-12-20 https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/
+
+## Uploads
+
+The OWASP File Upload cheat sheet says to set a file size limit and to give each file a name the application generates, such as a UUID. It also says not to trust the client's Content-Type, because it "can be spoofed", and to check the file signature as well. API4:2023 says to enforce a maximum upload size wherever the file is stored. In multer, every `limits` field, including `fileSize` and `files`, defaults to `Infinity`. The README warns that memory storage "can cause your application to run out of memory" with very large files or many small ones.
+
+In code: `multer({ storage: multer.memoryStorage() })` with no `limits`, then `fs.writeFile(path.join(dir, file.originalname), file.buffer)`.
+
+Not a defect when: `limits.fileSize` and `limits.files` are set, or a proxy caps the body size upstream and files are streamed to disk or object storage.
+
+Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+Verified: 2026-12-20 https://raw.githubusercontent.com/expressjs/multer/main/README.md
+Verified: 2026-12-20 https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/
+
+## Secrets
+
+The OWASP Secrets Management cheat sheet advises secrets detection before commit, in the IDE or a pre-commit hook. It says secrets must never be logged in plaintext, and it calls for masking or encryption. Exposed keys "should undergo immediate revocation". Gitleaks scans git history through `git log -p`. Its `--redact` flag hides all of a secret in output by default, or a chosen percentage. When this tool reports a secret, it shows the type, the file and line, and only the last four characters.
+
+In code: `const STRIPE_KEY = 'sk_live_...'` in source, or a `.env` file committed in an earlier commit.
+
+Not a defect when: the value is a documented test fixture or placeholder, or it is read from the environment or a secrets manager at runtime.
+
+Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html
+Verified: 2026-12-20 https://raw.githubusercontent.com/gitleaks/gitleaks/master/README.md
+
+## NoSQL operators
+
+When request data reaches a MongoDB filter as an object, an attacker can send `{"password": {"$ne": null}}` in place of a string. The WSTG says Express's `extended` query parser and `express.urlencoded({ extended: true })` turn `param[$ne]=x` into the same object. Both were the default before Express 5. The WSTG fix is to check the type of every value and reject objects or arrays where a scalar is expected. It also suggests stripping `$` keys, for example with Mongoose's `sanitizeFilter`. That option is false by default. When on, it wraps nested `$` objects in `$eq`.
+
+In code: `User.findOne({ email: req.body.email, password: req.body.password })`.
+
+Not a defect when: a schema validator such as zod or Joi has already forced the field to a string, or the value is cast with `String(...)`.
+
+Verified: 2026-12-20 https://raw.githubusercontent.com/OWASP/wstg/master/document/11-Injection/02-NoSQL_Injection.md
+Verified: 2026-12-20 https://mongoosejs.com/docs/api/mongoose.html
+
+## Cookie sessions
+
+The OWASP Session Management cheat sheet treats `Secure` and `HttpOnly` as mandatory for session cookies. Session cookies must set `SameSite=Strict` (preferred) or `Lax` explicitly. SameSite is defence in depth, "not a replacement for a CSRF token". The `__Host-` prefix needs `Secure`, `Path=/` and no `Domain`, and the cheat sheet recommends it for session IDs. The CSRF cheat sheet says to use the framework's built-in CSRF protection. Without one, add CSRF tokens to all state-changing requests and validate them on the backend. Fetch Metadata headers are an option for modern-browser-only software.
+
+In code: `res.cookie('sid', id)` with no options, or `session({ cookie: { secure: false } })` on a POST route with no CSRF check.
+
+Not a defect when: auth uses a bearer header and not cookies, or a CSRF middleware or Fetch Metadata check covers the route.
+
+Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+Verified: 2026-12-20 https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
