@@ -2,6 +2,11 @@
 
 All notable changes to plumb. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- `plumb --version` prints the version instead of the help text.
+- `--diff` refuses a base ref that git could read as an option, and step packets escape repo text that would close their `<repo-data>` wrapper.
+
 ## 1.0.0 (2026-12-20)
 
 First release.

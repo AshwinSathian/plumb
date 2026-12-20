@@ -54,8 +54,8 @@ function answer() {
 
 async function main() {
   const [cmd, sub] = positional;
-  if (!cmd || flag("--help") || positional.includes("-h") || cmd === "help") return out(HELP);
   if (flag("--version") || cmd === "version") return out(VERSION);
+  if (!cmd || flag("--help") || positional.includes("-h") || cmd === "help") return out(HELP);
   if (cmd === "lookup") return out(lookup(positional.slice(1).join(" ")));
   if (cmd === "brief") return out(brief(positional.slice(1).join(" ")));
   if (cmd === "doctor") {

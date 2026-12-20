@@ -25,3 +25,7 @@ test("counts in the README match the repo", () => {
   assert.ok(readme.includes(`The ${loadChecks().byId.size} checks`), "check count");
   assert.ok(readme.includes(`${loadOperators().length} operators`), "operator count");
 });
+
+test("--version prints only the version", () => {
+  assert.equal(execFileSync("node", [bin, "--version"], { encoding: "utf8" }).trim(), JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version);
+});
