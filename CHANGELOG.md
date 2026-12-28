@@ -2,6 +2,11 @@
 
 All notable changes to plumb. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.3.1 (2026-12-28)
+
+- A Dockerfile of blank lines could still stall a review: two whole-file patterns took about 5 and 11 seconds per 100 KB. Whole-file patterns are now timed in a test.
+- Source files with lines over 1,000 characters are named in the start summary and the report, because leads cover only the start of such a line.
+
 ## 1.3.0 (2026-12-28)
 
 Security fixes in plumb itself. If you review repositories you do not trust, upgrade.
