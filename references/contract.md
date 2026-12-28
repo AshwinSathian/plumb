@@ -167,3 +167,15 @@ Verified: 2026-12-20 https://docs.stripe.com/currencies
 Verified: 2026-12-20 https://opensource.zalando.com/restful-api-guidelines/
 Verified: 2026-12-20 https://www.rfc-editor.org/rfc/rfc8259.html
 Verified: 2026-12-20 https://www.rfc-editor.org/rfc/rfc7493.html
+
+## Output escaping
+
+Cross-site scripting (CWE-79) is first in the 2025 CWE Top 25. Frameworks escape by default, so the defect sits where code opts out. OWASP's XSS cheat sheet names "React's `dangerouslySetInnerHTML` without sanitizing the HTML", asks for output encoding "to safely display data exactly as a user types it in", and says "When an application needs to accept user-authored HTML, use a maintained HTML sanitizer." Input validation does not replace either. OWASP LLM05 adds that text from a model needs the same treatment.
+
+In code: `dangerouslySetInnerHTML={{ __html: comment.body }}`, `v-html="bio"`, `el.innerHTML = reply`, `` res.send(`<h1>${name}</h1>`) ``, `mark_safe(user.bio)`.
+
+Not a defect when: the value goes through DOMPurify, sanitize-html, nh3 or bleach on the way, or it is a constant.
+
+Verified: 2026-12-28 https://cwe.mitre.org/data/definitions/1435.html
+Verified: 2026-12-28 https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+Verified: 2026-12-28 https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/

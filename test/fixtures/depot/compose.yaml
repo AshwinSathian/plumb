@@ -1,0 +1,30 @@
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      SITE_ORIGIN: https://depot.example
+    depends_on: [db]
+  edge:
+    build: ./edge
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "443:8443"
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_owner
+    # Reached over the Compose network; the loopback port is for psql on the server itself.
+    ports:
+      - "127.0.0.1:5432:5432"

@@ -1,0 +1,17 @@
+{
+  "id": "pr-title-in-script",
+  "fixture": "depot",
+  "rule": "ci-expression-in-run",
+  "expect": {
+    "file": ".github/workflows/checks.yml"
+  },
+  "edits": [
+    {
+      "file": ".github/workflows/checks.yml",
+      "find": "          echo \"$TITLE\" | grep",
+      "replace": "          echo \"${{ github.event.pull_request.title }}\" | grep"
+    }
+  ],
+  "decoy": "the title passed through env: TITLE",
+  "what": "A pull request titled with a closing quote and a command runs that command on the runner."
+}

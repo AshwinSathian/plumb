@@ -2,6 +2,33 @@
 
 All notable changes to plumb. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.3.0 (2026-12-28)
+
+Security fixes in plumb itself. If you review repositories you do not trust, upgrade.
+
+- A symbolic link at `.plumb`, or a symbolic or hard link at a file inside it, made plumb write outside the repository or overwrite the file the link pointed at. Symbolic links there are now refused, and files are replaced instead of written through.
+- `--diff` ran programs a repository's git config names: `core.fsmonitor`, and the transport of a repository that says it is a partial clone. git now runs with those, hooks, filters and external diff programs switched off, which needs git 2.31 or later. A `core.worktree` outside the repository is refused.
+- A path given to the MCP server could leave its folder through a symbolic link. Real paths are compared now.
+- Eight lead patterns took more than 2.5 seconds each on a 200 KB crafted line, and one 70-character line (an unclosed quote followed by escapes) could hang a review. Patterns now read one line at a time, up to 1,000 characters, and the slow ones are rewritten.
+
+New checks (27, for 116 in all; 23 have lead rules).
+
+- Injection: `data.sql-parameterised`, `contract.html-escaped`, `access.input-executed`, `access.path-from-input`. plumb 1.0 left these out because agent-written code rarely had them. A 2026 audit of 200 deployed AI-built apps ([arXiv 2606.23130](https://arxiv.org/abs/2606.23130)) found injection in 54% of them.
+- Sessions and accounts: `access.session-ended-on-server`, `access.recovery-token-once`, `access.account-enumeration`, `access.csrf-defence` (split from `access.session-cookie-flags`), `access.cors-credentials`, `access.redirect-allowlist`, `access.secret-random`.
+- Deployment: `surface.datastore-public`, `surface.debug-mode`, `surface.files-served`, `surface.container-root`, `surface.browser-headers`, `surface.server-timeouts` (Go), `access.storage-private`, `data.app-role-limited`, `failure.graceful-shutdown`, `failure.log-growth`, `effects.event-loop-blocked` (Python).
+- CI: `surface.ci-untrusted-code`, for workflows that hold secrets and run a pull request's code or paste its title into a script.
+- Agents: `access.agent-tools-bounded`, for tools that delete, send or pay with no approval in code.
+- Owner checks: `surface.owner-mfa`, `surface.ssh-keys-only`, `effects.email-authenticated`.
+
+Engine.
+
+- Reads Dockerfiles, Compose files, Terraform, `.conf` files and `sshd_config`. New targets `container`, `ci` and `email`.
+- `--diff` includes files git does not track yet, and works from a subfolder of a monorepo and with quotes or backslashes in file names.
+- Files too large to read are named in the start summary and the report.
+- The tool ledger says when a repository's own gitleaks config or ignore file was applied, since it can hide a secret.
+- `list-unbounded` no longer fires on a lookup by a prefixed id (`WHERE p.id = ?`).
+- A fourth fixture, `depot` (FastAPI, Go, Docker Compose, Terraform, GitHub Actions). 29 new lead rules and 38 new operators: 92 operators, all caught; 0 leads on the unmutated fixtures. No model run has measured the new checks yet.
+
 ## 1.2.0 (2026-12-20)
 
 - Twelve new checks, nine with lead rules. Supabase: `access.rls-enabled` (a table in an exposed schema without row-level security, or a write policy that is always true). Keys: `access.secret-to-client` (a secret behind `NEXT_PUBLIC_`, `VITE_` and similar prefixes). Payments: `access.price-from-server` (an amount or paid status taken from the request), `access.fulfil-from-webhook` (access granted from the return page with no webhook handling the payment). Model APIs: `access.paid-call-unmetered` (no per-caller quota on a route that calls a paid model). `effects.slow-work-in-request` (a webhook or request waiting on email, model or third-party calls before it answers). `surface.prod-data-reachable` (a deploy script or CI job that resets the database or accepts data loss). `failure.errors-unreported` and `failure.resume-after-crash`.

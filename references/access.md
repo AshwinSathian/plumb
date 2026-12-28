@@ -239,3 +239,130 @@ Not a defect when: the landing page and the webhook both call one idempotent ful
 
 Verified: 2026-12-20 https://docs.stripe.com/checkout/fulfillment
 Verified: 2026-12-20 https://docs.stripe.com/webhooks
+
+## Ending sessions
+
+OWASP's Session Management cheat sheet: when a session ends the application "must take active actions to invalidate the session on both sides, client and server. The latter is the most relevant and mandatory from a security perspective." Clearing the cookie only asks one browser to forget it. A signed token with no server record cannot be ended, so it needs a short life plus a refresh token that can be revoked, or a version number on the user that the check compares.
+
+In code: a logout handler that only calls `res.clearCookie('sid')`; a 30-day JWT with no revocation; a password change that leaves other sessions alive.
+
+Not a defect when: the auth provider's own sign-out call revokes the session (`supabase.auth.signOut()`, `auth.api.signOut`).
+
+Verified: 2026-12-28 https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+
+## Recovery tokens
+
+OWASP's Forgot Password cheat sheet asks for tokens that are "Single use and expire after an appropriate period", and says "After successful recovery, invalidate existing sessions and outstanding password reset and recovery links or codes so they cannot restore an attacker's access." Delete the token in the statement that reads it (`DELETE ... RETURNING`) so that two requests cannot both use it. A signed token with only an expiry can be replayed until it runs out; tie it to the current password hash, or store it.
+
+In code: a handler that verifies a reset JWT and sets the password; `SELECT ... FROM reset_tokens WHERE token = ?` with no delete, no `used_at` and no expiry test.
+
+Not a defect when: the auth provider issues and consumes the token.
+
+Verified: 2026-12-28 https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
+
+## Account enumeration
+
+OWASP's Authentication cheat sheet: an application "must respond with a generic error message" whichever part of the login was wrong, so that no "discrepancy factor" shows which accounts exist. Status codes and timing leak it too: a login that skips the password hash when the user is missing answers sooner. The Forgot Password sheet asks to "Return a consistent message for both existent and non-existent accounts" in "a consistent amount of time". The cheat sheet also says this costs usability and that rate limits or a CAPTCHA can stand in where a clear message has to stay.
+
+In code: `if (!user) return res.status(404).json({ error: 'No user with that email' })` in a login handler; a hash compare that runs only when the user exists.
+
+Not a defect when: both cases run a hash compare and share one answer.
+
+Verified: 2026-12-28 https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+Verified: 2026-12-28 https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
+
+## File storage
+
+Supabase: "When a bucket is set to Public, anyone with a file's public URL can download it. Storage skips access controls when it serves a file from a public bucket." Its private buckets hand out a signed URL that "gives access until it expires". A broad `SELECT` policy on a public bucket also "lets clients list every object in it". On S3, new buckets are private by default, "However, users can modify bucket policies, access point policies, or object permissions to allow public access"; Block Public Access overrides those.
+
+In code: `createBucket('documents', { public: true })`, `insert into storage.buckets (id, name, public) values ('invoices', 'invoices', true)`, `ACL: 'public-read'`, `block_public_policy = false`.
+
+Not a defect when: the bucket holds only files meant for everyone. Buckets made in a dashboard are invisible to the repo: say so in `assumptions`.
+
+Verified: 2026-12-28 https://supabase.com/docs/guides/storage/buckets/fundamentals
+Verified: 2026-12-28 https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html
+
+## File paths
+
+Path traversal (CWE-22) is sixth in the 2025 CWE Top 25. MITRE's advice is to resolve the path to its canonical form, which "effectively removes '..' sequences and symbolic links", and then check it, and not to rely on stripping characters: that is a denylist, "which may be incomplete". Joining is no protection. `path.join('/data', '../etc/passwd')` leaves the folder, and Python's `os.path.join('/data', '/etc/passwd')` drops the first part.
+
+In code: `fs.readFile(path.join(DIR, req.params.name))`, `open(f"uploads/{file.filename}")`, `res.sendFile(req.query.file)`.
+
+Not a defect when: the server names the file, `res.sendFile` is given a `root`, or the code resolves the path and compares it with the folder plus a separator (`startsWith(DIR + sep)`, `is_relative_to`, `os.Root` in Go).
+
+Verified: 2026-12-28 https://cwe.mitre.org/data/definitions/1435.html
+Verified: 2026-12-28 https://cwe.mitre.org/data/definitions/22.html
+
+## Redirects
+
+OWASP: by changing the URL "to a malicious site, an attacker may successfully launch a phishing scam and steal user credentials", and the attempt looks trustworthy because the link starts at the real site. Its advice is to avoid taking the destination from the user, or to map a short name on the server, or else to parse the URL and compare scheme, host and port with an allowlist: "Do not use raw prefix or suffix matching". `startsWith('/')` accepts `//evil.example`, and `startsWith('https://app.example')` accepts `https://app.example.evil.net`.
+
+In code: `res.redirect(req.query.next)`, `RedirectResponse(next)`, `Location: searchParams.get('returnTo')`.
+
+Not a defect when: the code builds `new URL(next, ORIGIN)` and checks `.origin === ORIGIN`.
+
+Verified: 2026-12-28 https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html
+
+## Cross-site requests
+
+CSRF (CWE-352) is third in the 2025 CWE Top 25. OWASP: use the framework's protection, and if there is none, "add CSRF tokens to all state-changing requests (requests that cause actions on the site) and validate them on the backend"; software for modern browsers "may rely on Fetch Metadata headers" with an Origin check as fallback. `SameSite=Lax` helps but does not cover GET routes that write, or a hostile subdomain. WebSocket handshakes carry cookies and no CORS check applies, so OWASP says to "Validate the `Origin` header on every handshake."
+
+This check covers the missing or switched-off defence. Cookie attributes are `access.session-cookie-flags`.
+
+In code: `@csrf_exempt` on an account view, `checkOrigin: false`, `sameSite: 'none'` on a session cookie, a `CheckOrigin` that returns true, a cookie-session Express app with no CSRF middleware.
+
+Not a defect when: the exemption is on a webhook that verifies a signature.
+
+Verified: 2026-12-28 https://cwe.mitre.org/data/definitions/1435.html
+Verified: 2026-12-28 https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
+Verified: 2026-12-28 https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html
+
+## CORS
+
+With credentials the server "must not specify the `*` wildcard for the `Access-Control-Allow-Origin` response-header value, but must instead specify an explicit origin" (MDN). Code that hits that error often fixes it by echoing whatever Origin arrives, which grants every site what the wildcard could not. Some libraries do it for you: `cors({ origin: true, credentials: true })` reflects the request's origin, and Starlette (so FastAPI) with `allow_origins=["*"]` and `allow_credentials=True` answers with the caller's own origin.
+
+In code: `res.setHeader('Access-Control-Allow-Origin', req.headers.origin)` next to `Allow-Credentials: true`; `allow_origin_regex=".*"`.
+
+Not a defect when: the origin is compared with a list first, or no cookie or client certificate identifies the user.
+
+Verified: 2026-12-28 https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS
+Verified: 2026-12-28 https://raw.githubusercontent.com/encode/starlette/master/starlette/middleware/cors.py
+
+## Code and command execution
+
+OS command injection (CWE-78), code injection (CWE-94) and unsafe deserialization (CWE-502) are ninth, tenth and fifteenth in the 2025 CWE Top 25. OWASP: "The primary defense is to avoid calling OS commands directly", then to pass arguments as a list with no shell. Python: "The pickle module is not secure. Only unpickle data you trust." OWASP LLM05 adds a newer source: "LLM output is entered directly into a system shell or similar function such as exec or eval, resulting in remote code execution." Even without a shell, a value that starts with `-` can be read as an option; put `--` before it.
+
+In code: `` exec(`convert ${file.name} out.png`) ``, `subprocess.run(f"ping {host}", shell=True)`, `eval(req.body.formula)`, `pickle.loads(await request.body())`, `yaml.load(text)`.
+
+Not a defect when: `execFile(bin, [arg])` with a fixed program, `yaml.safe_load`, `JSON.parse`; js-yaml 4's `load` is safe.
+
+Verified: 2026-12-28 https://cwe.mitre.org/data/definitions/1435.html
+Verified: 2026-12-28 https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html
+Verified: 2026-12-28 https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html
+Verified: 2026-12-28 https://docs.python.org/3/library/pickle.html
+Verified: 2026-12-28 https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/
+
+## Random secrets
+
+OWASP's Cryptographic Storage cheat sheet lists `Math.random()` as unsafe for security use and gives `crypto.randomBytes()`, `crypto.randomInt()` and `crypto.randomUUID()` in its place; it warns that version 1 UUIDs are "not random". Python's `random` has the same problem and `secrets` is the replacement.
+
+In code: `const code = Math.floor(Math.random() * 1e6)` for a login code, `random.choices(ALPHABET, k=32)` for a session token.
+
+Not a defect when: the value picks a jitter delay, a sample or a display colour.
+
+Verified: 2026-12-28 https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html
+
+## Agent tools
+
+OWASP LLM01: indirect injection happens "when an LLM accepts input from external sources, such as websites or files", and the text changes what the model does. No filter stops all of it, so the limit has to sit in code. LLM06 (Excessive Agency) says to minimise extensions, their functions and their permissions, and to "require a human to approve high-impact actions before they are taken". OWASP's AI Agent Security cheat sheet: "Application logic or a policy engine must make the decision, never the model."
+
+Meta's Agents Rule of Two is a quick test. A session should have "no more than two" of: it processes untrustworthy input, it has access to sensitive systems or private data, it can change state or communicate externally. An agent that needs all three needs a person in the loop.
+
+In code: a tool whose `execute` runs `db.delete`, `sendEmail` or `fetch(url)` in the same loop that reads web pages; a tool that uses a service key where the user's token would do; approval asked for in the system prompt only.
+
+Not a defect when: the tool drafts and a person sends, or the runtime checks an approval tied to the exact arguments.
+
+Verified: 2026-12-28 https://genai.owasp.org/llmrisk/llm01-prompt-injection/
+Verified: 2026-12-28 https://genai.owasp.org/llmrisk/llm062025-excessive-agency/
+Verified: 2026-12-28 https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html
+Verified: 2026-12-28 https://ai.meta.com/blog/practical-ai-agent-security/

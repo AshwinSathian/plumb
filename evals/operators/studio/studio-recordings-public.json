@@ -1,0 +1,17 @@
+{
+  "id": "studio-recordings-public",
+  "fixture": "studio",
+  "rule": "public-bucket",
+  "expect": {
+    "file": "supabase/migrations/20261211000000_recordings.sql"
+  },
+  "edits": [
+    {
+      "file": "supabase/migrations/20261211000000_recordings.sql",
+      "find": null,
+      "replace": "insert into storage.buckets (id, name, public)\nvalues ('recordings', 'recordings', true);\n"
+    }
+  ],
+  "decoy": "no storage buckets",
+  "what": "Anyone with a link, or a guess at one, downloads a customer's meeting recording."
+}

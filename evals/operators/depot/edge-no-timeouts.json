@@ -1,0 +1,17 @@
+{
+  "id": "edge-no-timeouts",
+  "fixture": "depot",
+  "rule": "go-serve-no-timeout",
+  "expect": {
+    "file": "edge/main.go"
+  },
+  "edits": [
+    {
+      "file": "edge/main.go",
+      "find": "\t\tReadHeaderTimeout: 5 * time.Second,\n\t\tReadTimeout:       30 * time.Second,\n\t\tWriteTimeout:      30 * time.Second,\n\t\tIdleTimeout:       60 * time.Second,\n",
+      "replace": ""
+    }
+  ],
+  "decoy": "an http.Server with all four timeouts",
+  "what": "A few hundred connections that send one header byte a minute use up the edge."
+}

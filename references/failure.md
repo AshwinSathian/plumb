@@ -114,3 +114,32 @@ Verified: 2026-12-20 https://top10.owasp.org/2025/A09_2025-Security_Logging_and_
 Verified: 2026-12-20 https://nextjs.org/docs/app/api-reference/file-conventions/instrumentation
 Verified: 2026-12-20 https://docs.sentry.io/platforms/javascript/guides/node/data-management/sensitive-data/
 Verified: 2026-12-20 https://nodejs.org/api/process.html
+
+## Shutdown
+
+Kubernetes stops a container by "first sending a TERM (aka. SIGTERM) signal, with a grace period timeout, to the main process", then sends KILL. Docker and most hosts do the same. Node does nothing useful with it by default; `server.close()` "Stops the server from accepting new connections", and long jobs need their own stop. In Go, `ListenAndServe` returns as soon as `Shutdown` is called, so `main` has to wait for `Shutdown` itself to finish.
+
+The signal can also be lost on the way. With the shell form of `ENTRYPOINT` or `CMD`, Docker says the program will not be "PID 1, and will not receive Unix signals". In one team's test, a rolling restart of a basic service dropped 14 requests, 2% of its traffic, and the same service with SIGTERM handling dropped none.
+
+A drained server is still not a guarantee: a payment needs `effects.idempotent-retry` for the crash that no handler sees.
+
+In code: `app.listen(PORT)` with no `SIGTERM` anywhere; `CMD npm start`; a queue worker that exits on the signal and leaves its job locked.
+
+Not a defect when: the platform has no long-lived process, or the framework's server drains by default.
+
+Verified: 2026-12-28 https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
+Verified: 2026-12-28 https://nodejs.org/api/http.html
+Verified: 2026-12-28 https://pkg.go.dev/net/http
+Verified: 2026-12-28 https://docs.docker.com/reference/dockerfile/
+Verified: 2026-12-28 https://dev.to/criteo_tech_community/importance-of-graceful-shutdown-in-kubernetes-2ikb
+
+## Log growth
+
+Docker's default `json-file` driver keeps everything: "By default, no log-rotation is performed", which "can lead to disk space exhaustion". `max-size` "Defaults to -1 (unlimited)". Docker recommends the `local` driver, which rotates, and keeps the old default for compatibility. A daemon-wide setting in `/etc/docker/daemon.json` also works and is not visible in the repo. A log or audit table grows the same way without a retention job.
+
+In code: `fs.createWriteStream('app.log', { flags: 'a' })`, `logging.FileHandler('app.log')`, a Compose file with `restart: always` and no `logging:` options.
+
+Not a defect when: `RotatingFileHandler`, a logger with `maxsize` and `maxFiles`, a `logrotate` entry, or a host that takes stdout.
+
+Verified: 2026-12-28 https://docs.docker.com/engine/logging/configure/
+Verified: 2026-12-28 https://docs.docker.com/engine/logging/drivers/json-file/

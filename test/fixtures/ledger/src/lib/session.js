@@ -24,6 +24,11 @@ export function readSession(header) {
   return { userId: row.user_id, orgId: row.org_id, role: row.role };
 }
 
+export function endSession(header) {
+  const id = /^Bearer (.+)$/.exec(header || "")[1].split(".")[0];
+  db.prepare("DELETE FROM sessions WHERE id_hash = ?").run(hashId(id));
+}
+
 export function checkPassword(password, stored) {
   const [salt, hash] = stored.split(":");
   const got = scryptSync(password, Buffer.from(salt, "hex"), 64, { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });

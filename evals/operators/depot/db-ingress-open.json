@@ -1,0 +1,17 @@
+{
+  "id": "db-ingress-open",
+  "fixture": "depot",
+  "rule": "open-ingress",
+  "expect": {
+    "file": "infra/main.tf"
+  },
+  "edits": [
+    {
+      "file": "infra/main.tf",
+      "find": "resource \"aws_s3_bucket_public_access_block\"",
+      "replace": "resource \"aws_security_group\" \"db\" {\n  name = \"depot-db\"\n\n  ingress {\n    from_port   = 5432\n    to_port     = 5432\n    protocol    = \"tcp\"\n    cidr_blocks = [\"0.0.0.0/0\"]\n  }\n}\n\nresource \"aws_s3_bucket_public_access_block\""
+    }
+  ],
+  "decoy": "the web group opens 443 to 0.0.0.0/0",
+  "what": "The database port accepts connections from every address."
+}

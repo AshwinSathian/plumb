@@ -1,0 +1,17 @@
+{
+  "id": "studio-env-superuser",
+  "fixture": "studio",
+  "rule": "db-superuser",
+  "expect": {
+    "file": ".env.example"
+  },
+  "edits": [
+    {
+      "file": ".env.example",
+      "find": "CRON_SECRET=\n",
+      "replace": "CRON_SECRET=\nDATABASE_URL=postgresql://postgres:password@db.your-project.supabase.co:5432/postgres\n"
+    }
+  ],
+  "decoy": "no direct database URL",
+  "what": "Every query runs as the owner of the schema, past row-level security."
+}

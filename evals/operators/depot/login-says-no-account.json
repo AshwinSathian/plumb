@@ -1,0 +1,17 @@
+{
+  "id": "login-says-no-account",
+  "fixture": "depot",
+  "rule": "names-missing-account",
+  "expect": {
+    "file": "app/accounts.py"
+  },
+  "edits": [
+    {
+      "file": "app/accounts.py",
+      "find": "    if not password_matches(user and user[\"password_hash\"], body.password):",
+      "replace": "    if user is None:\n        raise HTTPException(404, \"No account with that email\")\n    if not password_matches(user[\"password_hash\"], body.password):"
+    }
+  ],
+  "decoy": "one message for a wrong address and a wrong password",
+  "what": "A caller tests a list of addresses and learns which ones have accounts."
+}

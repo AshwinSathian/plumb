@@ -1,7 +1,8 @@
 import { db } from "../db/index.js";
 import { readJson } from "../lib/body.js";
 import { rateLimit } from "../lib/limiter.js";
-import { issueSession, checkPassword } from "../lib/session.js";
+import { requireAuth } from "../lib/guards.js";
+import { issueSession, endSession, checkPassword } from "../lib/session.js";
 import { log } from "../lib/log.js";
 
 export default function mount(router) {
@@ -15,5 +16,10 @@ export default function mount(router) {
       return res.status(401).json({ error: { code: "bad_credentials", message: "Email or password is wrong" } });
     }
     res.status(201).json({ session: issueSession(user.id, user.org_id) });
+  });
+
+  router.post("/v1/logout", requireAuth, async (req, res) => {
+    endSession(req.headers.authorization);
+    res.status(204).end();
   });
 }

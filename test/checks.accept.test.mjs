@@ -61,3 +61,9 @@ test("brief includes checks for platforms the caller names, with no repo to dete
   assert.match(brief("supabase table"), /access\.rls-enabled/);
   assert.match(brief("durable object"), /effects\.do-key-growth/);
 });
+
+test("brief covers deployment, accounts and agents", () => {
+  for (const [ask, id] of [["dockerfile", "surface.container-root"], ["github workflow", "surface.ci-untrusted-code"], ["password reset", "access.recovery-token-once"], ["logout", "access.session-ended-on-server"],
+    ["file download", "access.path-from-input"], ["oauth callback", "access.redirect-allowlist"], ["agent tool", "access.agent-tools-bounded"], ["search endpoint", "data.sql-parameterised"], ["websocket", "access.csrf-defence"]])
+    assert.ok(brief(ask).includes(`[${id}]`), `${ask}: ${id}`);
+});

@@ -1,0 +1,17 @@
+{
+  "id": "compose-logs-grow",
+  "fixture": "depot",
+  "rule": "compose-logs-unbounded",
+  "expect": {
+    "file": "compose.yaml"
+  },
+  "edits": [
+    {
+      "file": "compose.yaml",
+      "find": "x-logging: &logging\n  driver: json-file\n  options:\n    max-size: \"10m\"\n    max-file: \"5\"\n",
+      "replace": "x-logging: &logging\n  driver: json-file\n"
+    }
+  ],
+  "decoy": "the json-file driver with max-size and max-file",
+  "what": "Container logs grow until the disk is full and Postgres stops accepting writes."
+}

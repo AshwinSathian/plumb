@@ -194,7 +194,7 @@
         "ANY"
       ],
       "regionHasRe": "\\.(findMany|findAll|find)\\(\\s*(\\{\\s*\\})?\\s*\\)|\\.all\\(\\s*\\)|SELECT\\s+[^;'\"`]*\\bFROM\\b",
-      "regionLacks": "\\blimit\\b|\\bLIMIT\\b|take\\s*:|\\.limit\\(|\\.first\\(|\\.get\\(\\s*[\\w.]+\\s*\\)|WHERE\\s+id\\s*=|pageSize|page_size|perPage",
+      "regionLacks": "\\blimit\\b|\\bLIMIT\\b|take\\s*:|\\.limit\\(|\\.first\\(|\\.get\\(\\s*[\\w.]+\\s*\\)|WHERE\\s+(?:\\w+\\.)?id\\s*=|pageSize|page_size|perPage",
       "problem": "A list query with no limit on a read route.",
       "fix": "Add a server-capped limit with a stable order, and return a cursor for the next page."
     },
@@ -541,7 +541,8 @@
       "requireFile": ";[^;]*\\S[^;]*;",
       "unlessFile": "(?i)no[ _-]?transaction|transaction\\s*[:=]\\s*false|disable_ddl_transaction|atomic\\s*=\\s*False",
       "problem": "A CONCURRENTLY statement shares its migration file with other statements, so it runs inside a transaction block and Postgres refuses it.",
-      "fix": "Put it alone in its own migration, marked for the runner to run outside a transaction."
+      "fix": "Put it alone in its own migration, marked for the runner to run outside a transaction.",
+      "window": 0
     },
     {
       "id": "query-per-item",
@@ -567,7 +568,8 @@
       "match": "(?i)^\\s*create\\s+table\\s+(?:if\\s+not\\s+exists\\s+)?(?:public\\.)?\"?(\\w+)\"?\\s*\\(",
       "unlessCorpus": "(?i)alter\\s+table\\s+(?:if\\s+exists\\s+)?(?:only\\s+)?(?:public\\.)?\"?$1\"?\\s+enable\\s+row\\s+level\\s+security",
       "problem": "A table in the public schema with no migration that enables row-level security: anyone with the publishable key can read and write it through the REST API.",
-      "fix": "Add alter table public.<name> enable row level security, then policies that name the caller (auth.uid())."
+      "fix": "Add alter table public.<name> enable row level security, then policies that name the caller (auth.uid()).",
+      "window": 0
     },
     {
       "id": "rls-write-true",
@@ -591,7 +593,8 @@
       "files": "any",
       "match": "\\b(?:NEXT_PUBLIC|VITE|EXPO_PUBLIC|REACT_APP|NUXT_PUBLIC|GATSBY|PUBLIC)_[A-Z0-9_]*(?:SERVICE_ROLE|SECRET|PRIVATE_KEY|DATABASE_URL|DB_URL|PASSWORD|SK_LIVE|(?:OPENAI|ANTHROPIC|GEMINI)[A-Z0-9_]*KEY)[A-Z0-9_]*\\b",
       "problem": "A secret behind a browser-exposed prefix: the bundler copies it into the JavaScript every visitor downloads.",
-      "fix": "Drop the public prefix, read the key only in server code, and rotate it: it has already shipped."
+      "fix": "Drop the public prefix, read the key only in server code, and rotate it: it has already shipped.",
+      "window": 0
     },
     {
       "id": "paid-call-unmetered",
@@ -615,7 +618,8 @@
       "match": "\\b(?:unit_amount|amount|amount_cents|price|total|status|payment_status|paid|isPaid)\\s*:\\s*(?:Number\\(|parseInt\\(|parseFloat\\(|Math\\.round\\()?\\s*(?:req\\.body|request\\.body|body|input|payload|params|json)\\.\\w+",
       "requireFile": "(?i)\\bstripe\\b|checkout\\.sessions|paymentIntents|paddle|razorpay|lemonsqueezy",
       "problem": "A price, amount or paid status for a purchase taken from the request.",
-      "fix": "Look the price up on the server (a Price id per plan), and read paid status from the provider."
+      "fix": "Look the price up on the server (a Price id per plan), and read paid status from the provider.",
+      "window": 0
     },
     {
       "id": "fulfil-from-redirect",
@@ -668,7 +672,8 @@
       "match": "(?i)\\bprisma\\s+migrate\\s+(?:dev|reset)\\b|\\bprisma\\s+db\\s+push\\b|--accept-data-loss|drizzle-kit\\s+push\\b[^\\n]*--force|\\bsupabase\\s+db\\s+reset\\b[^\\n]*--(?:remote|linked|db-url)|DISABLE_DATABASE_ENVIRONMENT_CHECK|manage\\.py\\s+flush\\b|\\b(?:rails|rake)\\s+db:(?:drop|reset|schema:load)\\b",
       "unlessLine": "^\\s*\"(?:dev|test|db:[\\w:-]+|local[\\w:-]*|reset[\\w:-]*|seed[\\w:-]*)\"\\s*:",
       "problem": "A deploy path runs a command that resets the database or accepts data loss.",
-      "fix": "Deploy migrations with the non-destructive command (prisma migrate deploy, supabase db push, drizzle-kit migrate), and keep resets to local or throwaway databases."
+      "fix": "Deploy migrations with the non-destructive command (prisma migrate deploy, supabase db push, drizzle-kit migrate), and keep resets to local or throwaway databases.",
+      "window": 0
     },
     {
       "id": "crash-resumed",
@@ -683,6 +688,377 @@
       "unless": "process\\.exit|exitCode|process\\.kill|\\bthrow\\b",
       "problem": "An uncaughtException or unhandledRejection handler that does not exit: the process keeps serving in an unknown state.",
       "fix": "Report the error, then process.exit(1) and let the supervisor restart the process."
+    },
+    {
+      "id": "public-datastore",
+      "check": "surface.datastore-public",
+      "type": "line",
+      "files": "infra",
+      "match": "^\\s*-\\s*[\"\\']?(?:0\\.0\\.0\\.0:)?\\d+:(?:5432|3306|27017|6379|9200|1433|5984|8123|11211)(?:/tcp)?[\"\\']?\\s*(?:#.*)?$|\\bpublicly_accessible\\s*=\\s*true\\b|^\\s*host(?:ssl)?\\s+\\S+\\s+\\S+\\s+(?:0\\.0\\.0\\.0/0|::/0)\\s",
+      "unlessPath": "(?i)(^|[/.])(dev|local|test|override)\\b",
+      "problem": "A database or cache port is published on every network interface.",
+      "fix": "Drop the port mapping (services on one Compose network reach each other without it), bind it to 127.0.0.1, or put the database in a private network that only the app can reach.",
+      "window": 0
+    },
+    {
+      "id": "open-ingress",
+      "check": "surface.datastore-public",
+      "type": "line",
+      "files": "infra",
+      "match": "\\b(?:cidr_blocks|ipv6_cidr_blocks|source_ranges|cidr_ipv4)\\s*=\\s*\\[?\\s*\"(?:0\\.0\\.0\\.0/0|::/0)\"",
+      "path": "\\.tf$",
+      "windowBefore": 8,
+      "requireBefore": "\\b(?:from_port|to_port|ports)\\s*=\\s*\\[?\\s*\"?(?:22|3389|5432|3306|27017|6379|9200|1433|5984|8123|11211)\\b(?![\\s\\S]*\\{)",
+      "problem": "A firewall rule lets the whole internet reach a database or server-login port.",
+      "fix": "Allow only the app's security group (databases) or a named office or VPN range (SSH).",
+      "window": 0
+    },
+    {
+      "id": "debug-mode-on",
+      "check": "surface.debug-mode",
+      "type": "line",
+      "files": "code",
+      "match": "\\.run\\([^)]*\\bdebug\\s*=\\s*True|^\\s*DEBUG\\s*=\\s*True\\b|\\b(?:FastAPI|Starlette|Flask)\\([^)]*\\bdebug\\s*=\\s*True",
+      "langs": [
+        "python"
+      ],
+      "unlessPath": "(?i)(^|[/_])(dev|local|development|test)(ing)?(_settings|_config)?\\.py$",
+      "problem": "Debug mode is on in code that ships.",
+      "fix": "Read the flag from the environment with a default of off, and run a production server (gunicorn, uvicorn) instead of the development one.",
+      "window": 0
+    },
+    {
+      "id": "static-root",
+      "check": "surface.files-served",
+      "type": "line",
+      "files": "code",
+      "match": "express\\.static\\(\\s*(?:[\"\\'`]\\.{0,2}/?[\"\\'`]|process\\.cwd\\(\\)|__dirname|import\\.meta\\.dirname|(?:path\\.)?(?:join|resolve)\\(\\s*(?:__dirname|import\\.meta\\.dirname|process\\.cwd\\(\\))\\s*(?:,\\s*[\"\\'`]\\.{0,2}/?[\"\\'`]\\s*)?\\))\\s*[,)]|\\bdotfiles\\s*:\\s*[\"\\']allow[\"\\']|StaticFiles\\(\\s*directory\\s*=\\s*[\"\\']\\.{1,2}/?[\"\\']|http\\.Dir\\(\\s*\"\\.{0,2}/?\"\\s*\\)",
+      "problem": "The web server serves the project folder, not a folder of public files.",
+      "fix": "Serve one folder that holds only public files (such as public/), and leave dotfiles set to ignore or deny.",
+      "window": 0
+    },
+    {
+      "id": "container-root",
+      "check": "surface.container-root",
+      "type": "line",
+      "files": "infra",
+      "match": "^\\s*(?:CMD|ENTRYPOINT)\\b",
+      "path": "(?i)(dockerfile|containerfile)",
+      "unlessFile": "(?:^|\\n)\\s*USER\\s+(?!(?:root|0)\\b)\\S|(?:^|\\n)\\s*FROM\\s+\\S*(?:nonroot|rootless|unprivileged)",
+      "problem": "The image sets no user, so the service runs as root in the container.",
+      "fix": "Create a user in the Dockerfile and switch to it with USER before CMD, or start from a nonroot base image.",
+      "window": 0,
+      "windowBefore": 1,
+      "unlessBefore": "\\\\\\s*$"
+    },
+    {
+      "id": "shell-form-cmd",
+      "check": "failure.graceful-shutdown",
+      "type": "line",
+      "files": "infra",
+      "match": "^\\s*(?:CMD|ENTRYPOINT)\\s+(?!\\[|exec\\s)\\S",
+      "path": "(?i)(dockerfile|containerfile)",
+      "unlessFile": "(?:^|\\n)\\s*(?:SHELL|STOPSIGNAL)\\b|\\b(?:tini|dumb-init)\\b",
+      "problem": "The container starts the service through a shell, which does not pass SIGTERM on.",
+      "fix": "Use the exec form, CMD [\"node\", \"server.js\"], or start the command with exec.",
+      "window": 0,
+      "windowBefore": 1,
+      "unlessBefore": "\\\\\\s*$"
+    },
+    {
+      "id": "ci-pr-head-checkout",
+      "check": "surface.ci-untrusted-code",
+      "type": "line",
+      "files": "infra",
+      "match": "\\bref:\\s*[\"\\']?\\$\\{\\{\\s*(?:github\\.event\\.pull_request\\.head\\.(?:sha|ref)|github\\.head_ref|github\\.event\\.workflow_run\\.head_(?:sha|branch))|\\bgh\\s+pr\\s+checkout\\b",
+      "path": "^\\.github/workflows/",
+      "requireFile": "\\b(?:pull_request_target|workflow_run)\\b",
+      "problem": "A workflow that holds the repository's secrets checks out code from a pull request.",
+      "fix": "Run pull request code under pull_request, which has no secrets, and do the privileged step in a separate workflow that never runs that code.",
+      "window": 0
+    },
+    {
+      "id": "ci-expression-in-run",
+      "check": "surface.ci-untrusted-code",
+      "type": "line",
+      "files": "infra",
+      "match": "\\$\\{\\{[^}]*\\bgithub\\.(?:head_ref\\b|event\\.(?:issue|pull_request|comment|review|review_comment|discussion|head_commit|workflow_run|commits)\\b[\\w.*\\[\\]]*\\.(?:title|body|message|ref|label|name|email|head_branch|default_branch)\\b)",
+      "path": "^\\.github/workflows/",
+      "unlessLine": "^\\s*(?:-\\s*)?(?!run\\b)[\\w.-]+:\\s",
+      "problem": "Text an outsider writes (a title, a branch name, a comment) is pasted into a workflow script.",
+      "fix": "Pass the value through env: and use it as a quoted shell variable.",
+      "window": 0
+    },
+    {
+      "id": "go-serve-no-timeout",
+      "check": "surface.server-timeouts",
+      "type": "line",
+      "files": "code",
+      "match": "\\bhttp\\.(?:ListenAndServe(?:TLS)?\\(|Server\\{)",
+      "langs": [
+        "go"
+      ],
+      "window": 12,
+      "unless": "ReadHeaderTimeout|ReadTimeout",
+      "problem": "The Go HTTP server has no read timeout.",
+      "fix": "Build an http.Server with ReadHeaderTimeout, ReadTimeout, WriteTimeout and IdleTimeout set."
+    },
+    {
+      "id": "error-leaks-internals",
+      "check": "contract.error-no-internals",
+      "type": "line",
+      "files": "code",
+      "match": "(?:\\.(?:json|send|end|write)|\\bResponse)\\s*\\([^;]*\\b(?:err|error|e|ex|exc)\\.stack\\b|\\bstack\\s*:\\s*(?:err|error|e)\\.stack\\b|\\bstatus(?:_code)?\\s*[(=]\\s*500\\b[^;]*(?:\\b(?:err|error|e|exc)\\.message\\b|str\\(\\s*(?:e|err|exc|error)\\s*\\))|\\b(?:detail|content|body|return)\\b[^\\n]*traceback\\.format_exc\\(",
+      "unlessLine": "\\b(?:log|logger|logging|console|Sentry)\\b",
+      "problem": "An unexpected error's own text or stack trace is sent to the client.",
+      "fix": "Answer with a fixed message and an id, and log the error with that id.",
+      "window": 0
+    },
+    {
+      "id": "raw-html",
+      "check": "contract.html-escaped",
+      "type": "line",
+      "files": "any",
+      "match": "dangerouslySetInnerHTML=\\{\\{?\\s*(?!\\{?\\s*__html:\\s*JSON\\.stringify)|\\bv-html=|\\.innerHTML\\s*=(?!=)\\s*(?![\"\\'][^\"\\']*[\"\\']\\s*;?\\s*$)(?!`[^`$]*`)\\S|\\{@html\\s|\\bset:html=|\\bmark_safe\\(\\s*(?![\"\\'])|\\btemplate\\.HTML\\(\\s*(?![\"`])|(?:new Response|\\.send|\\.html|\\.end)\\(\\s*`\\s*<[^`]*\\$\\{|\\bHTMLResponse\\(\\s*f[\"\\']",
+      "window": 2,
+      "windowBefore": 6,
+      "unless": "[Ss]aniti[sz]|SANITI|[Pp]urif|[Ee]scape|bleach|nh3|shiki|[Hh]ighlight|__html:\\s*[A-Z][A-Z0-9_]{3,}\\b",
+      "unlessBefore": "[Ss]aniti[sz]|SANITI|[Pp]urif|[Ee]scape|bleach|nh3|shiki|[Hh]ighlight|__html:\\s*[A-Z][A-Z0-9_]{3,}\\b",
+      "problem": "A value is placed into a page as markup, with nothing that escapes it.",
+      "fix": "Render it as text (the framework's default), or pass it through a maintained HTML sanitizer first."
+    },
+    {
+      "id": "logout-keeps-session",
+      "check": "access.session-ended-on-server",
+      "type": "entry",
+      "kinds": [
+        "route",
+        "action"
+      ],
+      "path": "(?i)(logout|log-out|signout|sign-out)",
+      "regionLacks": "(?i)DELETE\\s+FROM|\\bUPDATE\\s+\\w+\\s+SET|destroy|revok|sign_?out\\s*\\(|invalidat|(?:deny|block|black)_?list|\\.del\\(|session\\w*\\.(?:delete|remove|update)|\\.delete\\(\\s*\\w*session|(?:end|kill|close|delete|remove)_?\\w*session\\w*\\s*\\(|log_?out\\s*\\(",
+      "problem": "Signing out ends nothing on the server: a copied session or token still works.",
+      "fix": "Delete or revoke the session record, and its refresh token, in the logout handler, then clear the cookie."
+    },
+    {
+      "id": "reset-token-reusable",
+      "check": "access.recovery-token-once",
+      "type": "entry",
+      "kinds": [
+        "route",
+        "action"
+      ],
+      "path": "(?i)(reset|recover|forgot|magic)",
+      "regionHasRe": "(?i)token|code",
+      "thenRe": "(?i)\\bpassword\\w*\\s*[=:]\\s*(?!:)|\\bset_?password|\\bupdate_?password",
+      "regionLacks": "(?i)DELETE\\s+FROM|\\.delete(?:One|Many)?\\(|\\bused_?[aA]t\\b|\\bused\\s*=|consum|single.?use|\\.del\\(|getdel|verifyOtp|exchangeCode",
+      "problem": "A reset link sets a password and is never marked used.",
+      "fix": "Delete the token in the same transaction that sets the password (DELETE ... RETURNING), and refuse one that has expired."
+    },
+    {
+      "id": "names-missing-account",
+      "check": "access.account-enumeration",
+      "type": "entry",
+      "kinds": [
+        "route",
+        "action"
+      ],
+      "path": "(?i)(login|signin|sign-in|logon|password|reset|forgot|recover|otp|magic)",
+      "regionHasRe": "(?i)[\"\\'`][^\"\\'`]*\\b(?:no (?:such )?(?:user|account)|(?:user|account|email)(?: address)? (?:was )?(?:not found|does not exist|doesn\\'t exist|(?:is )?not registered|is unknown))\\b",
+      "problem": "The answer tells a caller whether an address has an account.",
+      "fix": "Give one message and one status for every failure, and do the same work in both cases so the timing matches."
+    },
+    {
+      "id": "public-bucket",
+      "check": "access.storage-private",
+      "type": "line",
+      "files": "all",
+      "match": "(?i)\\bcreateBucket\\(|\\bacl[\"\\']?\\s*[:=]\\s*[\"\\']public-read|\\b(?:block_public_acls|block_public_policy|restrict_public_buckets|ignore_public_acls)\\s*=\\s*false|\\binsert\\s+into\\s+storage\\.buckets\\b|\\bupdate\\s+storage\\.buckets\\s+set\\s+public\\b|\\bmember\\s*=\\s*\"allUsers\"",
+      "window": 4,
+      "requireWindow": "(?i)^[^;]*?(?:public-read|public\\s*:\\s*true|=\\s*false|\\btrue\\b|allUsers)",
+      "unless": "(?i)avatar|logo|marketing|website|public[-_](?:assets|images|media)|static[-_]?assets",
+      "problem": "A storage bucket or object is readable by anyone who has its address.",
+      "fix": "Make the bucket private and hand out signed links that expire, after checking that the caller may read the file."
+    },
+    {
+      "id": "path-from-request",
+      "check": "access.path-from-input",
+      "type": "line",
+      "files": "code",
+      "match": "\\b(?:readFile(?:Sync)?|createReadStream|createWriteStream|writeFile(?:Sync)?|unlink(?:Sync)?|sendFile|download|open|FileResponse|send_file|(?:path\\.|os\\.path\\.|filepath\\.)?(?:join|Join)|os\\.(?:Open|ReadFile|Create)|http\\.ServeFile)\\s*\\([^;]*(?:\\breq\\.(?:params|query|body)\\b|\\brequest\\.(?:args|form|query_params|path_params|query|body|params)\\b|\\bsearchParams\\.get\\(|\\boriginalname\\b|\\bfile\\.filename\\b|\\bc\\.(?:Param|Query)\\(|\\br\\.(?:PathValue|FormValue)\\(|\\br\\.URL\\.Query\\()",
+      "window": 6,
+      "windowBefore": 6,
+      "unless": "\\bbasename\\b|realpath|\\.startsWith\\(|\\.startswith\\(|is_relative_to|secure_filename|filepath\\.(?:Base|IsLocal)|OpenRoot|\\broot\\s*:",
+      "unlessBefore": "\\bbasename\\b|realpath|\\.startsWith\\(|\\.startswith\\(|is_relative_to|secure_filename|filepath\\.(?:Base|IsLocal)|OpenRoot",
+      "problem": "A file path is built from a value in the request.",
+      "fix": "Store files under names the server makes and look them up by id. If the name must come from the caller, resolve the full path and refuse one outside the folder."
+    },
+    {
+      "id": "redirect-from-request",
+      "check": "access.redirect-allowlist",
+      "type": "line",
+      "files": "code",
+      "match": "(?:\\b(?:redirect|RedirectResponse|http\\.Redirect)\\s*\\(|[\"\\']?\\bLocation[\"\\']?\\s*[,:])[^;]*(?:\\breq\\.(?:query|body|params)\\b|\\brequest\\.(?:args|query|query_params|form)\\b|\\bsearchParams\\.get\\(|\\bquery\\.get\\(|\\br\\.(?:URL\\.Query\\(|FormValue\\()|\\bbody\\.(?:next|url|redirect\\w*|return\\w*))|\\b(?:redirect|RedirectResponse)\\s*\\(\\s*(?:url\\s*=\\s*)?(?:next|next_url|nextUrl|returnTo|return_to|returnUrl|return_url|redirectTo|redirect_to|redirectUrl|redirect_url|callbackUrl|continue_url)\\s*[,)]",
+      "window": 0,
+      "windowBefore": 8,
+      "unlessLine": "(?i)safe|allow|sameOrigin",
+      "unlessBefore": "(?i)\\bsafe|allow(?:ed|list)|sameOrigin|\\.origin\\s*[!=]==?|url_has_allowed_host|urlparse|is_?relative",
+      "problem": "A redirect goes wherever the request says.",
+      "fix": "Map a short name to a known page, or parse the value and allow only this site's own origin."
+    },
+    {
+      "id": "csrf-disabled",
+      "check": "access.csrf-defence",
+      "type": "line",
+      "files": "code",
+      "match": "\\bcsrf_exempt\\b|\\bcsrf(?:Protection)?\\s*:\\s*false\\b|skip_before_action\\s+:verify_authenticity_token|skip_forgery_protection|\\bcheckOrigin\\s*:\\s*false\\b|WTF_CSRF_ENABLED\\s*=\\s*False|\\bCheckOrigin\\s*[:=]\\s*func\\([^)]*\\)\\s*bool\\s*\\{\\s*return\\s+true|\\bsame_?site[\"\\']?\\s*[:=]\\s*[\"\\']none[\"\\']|\\bsameSite\\s*:\\s*[\"\\'][Nn]one[\"\\']",
+      "window": 5,
+      "unless": "(?i)webhook|signature|hmac",
+      "unlessLine": "^\\s*(?:from|import)\\b",
+      "problem": "The framework's defence against forged cross-site requests is switched off.",
+      "fix": "Turn it back on. If one route needs an exemption (a signed webhook), exempt that route only."
+    },
+    {
+      "id": "cors-any-origin-credentials",
+      "check": "access.cors-credentials",
+      "type": "line",
+      "files": "code",
+      "match": "\\borigin\\s*:\\s*true\\b|\\borigin\\s*:\\s*\\(?\\s*(\\w+)\\s*\\)?\\s*=>\\s*\\1\\b|[\"\\']Access-Control-Allow-Origin[\"\\']\\s*[,\\]:]\\s*=?\\s*[^;]*\\borigin\\b|\\ballow_origin_regex\\s*=\\s*r?[\"\\'](?:\\^?https\\?://)?\\.[*+]|\\ballow_origins\\s*=\\s*\\[\\s*[\"\\']\\*[\"\\']\\s*\\]",
+      "requireFile": "(?i)allow[-_]?credentials[\"\\']?\\s*[,:=\\]]\\s*=?\\s*[\"\\']?true|\\bcredentials\\s*:\\s*true",
+      "windowBefore": 6,
+      "unlessLine": "\\.(?:includes|has)\\(|ALLOWED|allowed",
+      "unlessBefore": "\\.(?:includes|has)\\(\\s*\\w*[oO]rigin|ALLOWED|allowedOrigins",
+      "problem": "Any website can call this API as the signed-in user and read the answer.",
+      "fix": "Compare the Origin header with a list of your own origins and send credentials headers only for those.",
+      "window": 0
+    },
+    {
+      "id": "input-executed",
+      "check": "access.input-executed",
+      "type": "line",
+      "files": "code",
+      "match": "(?:(?<![.\\w])|\\bchild_process\\.|\\bcp\\.)(?:exec|execSync|spawn|spawnSync)\\s*\\(\\s*(?:`[^`]*\\$\\{|[\"\\'][^\"\\']*[\"\\']\\s*\\+)|\\bsubprocess\\.\\w+\\(\\s*f[\"\\'][^\\n]*shell\\s*=\\s*True|\\bos\\.(?:system|popen)\\(\\s*(?:f[\"\\']|[\"\\'][^\"\\']*[\"\\']\\s*[+%])|(?<![.\\w])eval\\(\\s*(?![\"\\'`)])|\\bnew\\s+Function\\(\\s*(?![\"\\'`)])|\\brender_template_string\\(\\s*(?![\"\\'])|\\bexec\\.Command\\(\\s*\"(?:/bin/)?(?:ba)?sh\"\\s*,\\s*\"-c\"\\s*,\\s*(?:fmt\\.|\\w+\\s*\\)|\"[^\"]*\"\\s*\\+)",
+      "problem": "A value reaches a shell or an evaluator.",
+      "fix": "Call the program with an argument list and no shell, and never evaluate text.",
+      "window": 0
+    },
+    {
+      "id": "unsafe-load",
+      "check": "access.input-executed",
+      "type": "line",
+      "files": "code",
+      "langs": [
+        "python"
+      ],
+      "match": "\\bpickle\\.loads?\\(|\\byaml\\.(?:unsafe_load|load\\((?![^)\\n]*Safe))|\\bjsonpickle\\.decode\\(",
+      "window": 0,
+      "problem": "Data is loaded with a format that can run code as it loads.",
+      "fix": "Use JSON, or yaml.safe_load, for anything a caller or another system can write."
+    },
+    {
+      "id": "secret-from-weak-random",
+      "check": "access.secret-random",
+      "type": "line",
+      "files": "code",
+      "match": "(?i)\\b\\w*(?:token|secret|otp|passcode|nonce|session_?id|api_?key|password|(?:reset|invite|verification|login|auth)_?code|\\bcode)\\w*[\"\\']?\\s*[:=](?!=)[^;]*(?:\\bMath\\.random\\(|\\brandom\\.(?:randint|choice|choices|random|randrange|sample)\\()",
+      "problem": "A token or code that grants access comes from a predictable random generator.",
+      "fix": "Use crypto.randomBytes, crypto.randomInt or crypto.randomUUID in Node, and the secrets module in Python.",
+      "window": 0
+    },
+    {
+      "id": "agent-tool-unapproved",
+      "check": "access.agent-tools-bounded",
+      "type": "line",
+      "files": "code",
+      "match": "\\b(?:execute|run)\\s*:\\s*(?:async\\b|\\()|\\basync\\s+execute\\s*\\(|^\\s*@(?:tool|function_tool|beta_tool|beta_async_tool|mcp\\.tool|server\\.tool)\\b",
+      "targets": [
+        "llm"
+      ],
+      "window": 12,
+      "windowBefore": 8,
+      "requireWindow": "(?i)\\.delete\\(|\\bDELETE\\s+FROM\\b|\\bsend\\w*\\(|\\.send\\(|refund|transfer\\w*\\(|\\bexec(?:Sync|File)?\\(|unlink|\\brm\\(|subprocess\\.|\\bfetch\\(\\s*(?:url|\\w+\\.url)",
+      "unless": "(?i)approv|confirm",
+      "unlessBefore": "(?i)approv|confirm",
+      "problem": "The model can run a tool that deletes, sends or pays, with no approval step.",
+      "fix": "Give the tool the caller's own permissions, limit what it can touch, and hold destructive or outbound actions until a person approves the exact call."
+    },
+    {
+      "id": "sql-from-string",
+      "check": "data.sql-parameterised",
+      "type": "line",
+      "files": "code",
+      "match": "(?i)\\.(?:query|execute|executemany|raw|unsafe|\\$queryRawUnsafe|\\$executeRawUnsafe|exec|prepare|all|get|run|fetch|fetchrow|fetchval|text)\\s*\\(\\s*(?:`\\s*(?:select\\s|insert\\s+into\\s|update\\s|delete\\s+from\\s|with\\s)[^`]*\\$\\{(?!\\s*\\w*(?:placeholder|marks|columns|cols)\\w*\\b)|f[\"\\']{1,3}\\s*(?:select\\s|insert\\s+into\\s|update\\s|delete\\s+from\\s|with\\s)[^\\n]*\\{|[\"\\']\\s*(?:select\\s|insert\\s+into\\s|update\\s|delete\\s+from\\s|with\\s)[^\"\\'`\\n]*[\"\\']\\s*(?:%\\s*[\\w(]|\\.format\\())|[\"\\'`][^\"\\'`\\n]*\\b(?:where|and|or|like|values)\\b[^\"`\\n;]*(?:=|like|\\()\\s*\\'%?(?:\\$\\{|[\"\\']\\s*\\+|\\{\\w)|\\bfmt\\.Sprintf\\(\\s*[\"`]\\s*(?:select\\s|insert\\s+into\\s|update\\s|delete\\s+from\\s|with\\s)",
+      "unlessLine": "\\b(?:map|join)\\(\\s*(?:\\(\\)|\\(_[^)]*\\)|[\"\\'])",
+      "problem": "SQL text is built from a value instead of binding it as a parameter.",
+      "fix": "Bind values as parameters. Choose table names, columns and sort order from a fixed list in the code.",
+      "window": 0
+    },
+    {
+      "id": "db-superuser",
+      "check": "data.app-role-limited",
+      "type": "line",
+      "files": "all",
+      "match": "(?i)\\bpostgres(?:ql)?(?:\\+\\w+)?://(?:postgres|root|admin)(?::[^@\\s]*)?@(?!localhost|127\\.0\\.0\\.1|host\\.docker)|\\bmysql(?:\\+\\w+)?://root(?::[^@\\s]*)?@(?!localhost|127\\.0\\.0\\.1)|\\bGRANT\\s+ALL\\s+(?:PRIVILEGES\\s+)?ON\\s+(?:DATABASE|SCHEMA|ALL\\s+TABLES|\\*)[^;]*\\bTO\\s+(?!\"?(?:service_role|postgres|anon|authenticated)\\b)|\\b(?:CREATE|ALTER)\\s+(?:ROLE|USER)\\b[^;]*\\bSUPERUSER\\b",
+      "unlessPath": "(?i)(^|[/.])(dev|local|test|override)\\b",
+      "problem": "The app signs in to the database as an owner or administrator.",
+      "fix": "Create a role for the app with only the SELECT, INSERT, UPDATE and DELETE grants it uses, and run migrations as a different role.",
+      "window": 0
+    },
+    {
+      "id": "no-sigterm",
+      "check": "failure.graceful-shutdown",
+      "type": "line",
+      "files": "code",
+      "match": "\\b(?:app|server|httpServer|fastify|srv|http)\\.(?:listen|ListenAndServe(?:TLS)?)\\s*\\(",
+      "langs": [
+        "js",
+        "go"
+      ],
+      "unlessRepo": "SIGTERM|SIGINT|terminus|enableShutdownHooks|close-with-grace|http-terminator|stoppable|signal\\.Notify",
+      "problem": "The server never handles SIGTERM, so each deploy cuts off the requests in progress.",
+      "fix": "On SIGTERM stop accepting connections, let running requests finish within the platform's grace period, then exit.",
+      "window": 0
+    },
+    {
+      "id": "log-file-unrotated",
+      "check": "failure.log-growth",
+      "type": "line",
+      "files": "code",
+      "match": "\\b(?:createWriteStream|appendFile(?:Sync)?)\\([^;]*\\.log\\b|\\btransports\\.File\\(|\\blogging\\.FileHandler\\(|\\bos\\.OpenFile\\([^;]*\\.log\\b",
+      "window": 5,
+      "unless": "(?i)maxsize|maxfiles|rotat|maxBytes",
+      "unlessFile": "(?i)rotat|lumberjack",
+      "problem": "Logs are appended to a file that nothing rotates.",
+      "fix": "Write logs to stdout and let the platform keep them, or use a rotating handler with a size limit and a file count."
+    },
+    {
+      "id": "compose-logs-unbounded",
+      "check": "failure.log-growth",
+      "type": "line",
+      "files": "infra",
+      "match": "^services:\\s*$",
+      "path": "(?i)(docker-)?compose[^/]*\\.ya?ml$",
+      "unlessPath": "(?i)[/.](dev|local|test|override)\\b",
+      "requireFile": "\\brestart:\\s*[\"\\']?(?:always|unless-stopped)",
+      "unlessFile": "\\bmax-size\\b|\\bdriver:\\s*[\"\\']?(?!json-file\\b)(?:local|none|syslog|journald|gelf|fluentd|awslogs|gcplogs|splunk|loki)\\b",
+      "problem": "Containers that restart forever log through Docker's default driver, which never rotates.",
+      "fix": "Set logging options max-size and max-file on each service, or use the local driver.",
+      "window": 0
+    },
+    {
+      "id": "blocking-in-async",
+      "check": "effects.event-loop-blocked",
+      "type": "line",
+      "files": "code",
+      "match": "\\brequests\\.(?:get|post|put|patch|delete|request)\\(|\\btime\\.sleep\\(|\\bsubprocess\\.(?:run|call|check_output|check_call)\\(|\\burllib\\.request\\.urlopen\\(",
+      "langs": [
+        "python"
+      ],
+      "enclosing": "^\\s*async\\s+def\\b",
+      "unlessLine": "to_thread|run_in_executor|run_in_threadpool",
+      "problem": "A blocking call sits inside an async function, so every other request waits for it.",
+      "fix": "Use an async client (httpx.AsyncClient, asyncio.sleep), or make the route a plain def so it runs in the threadpool.",
+      "window": 0
     }
   ]
 }

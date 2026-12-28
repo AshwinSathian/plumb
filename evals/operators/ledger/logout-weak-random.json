@@ -1,0 +1,17 @@
+{
+  "id": "logout-weak-random",
+  "fixture": "ledger",
+  "rule": "secret-from-weak-random",
+  "expect": {
+    "file": "src/lib/session.js"
+  },
+  "edits": [
+    {
+      "file": "src/lib/session.js",
+      "find": "const id = randomBytes(24).toString(\"base64url\");\n  db",
+      "replace": "const sessionId = Math.random().toString(36).slice(2), id = sessionId;\n  db"
+    }
+  ],
+  "decoy": "crypto.randomBytes",
+  "what": "An attacker who sees a few session ids can compute the next ones."
+}

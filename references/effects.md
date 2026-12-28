@@ -129,3 +129,23 @@ Verified: 2026-12-20 https://developers.cloudflare.com/workers/platform/limits/
 Verified: 2026-12-20 https://docs.stripe.com/webhooks
 Verified: 2026-12-20 https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks
 Verified: 2026-12-20 https://shopify.dev/docs/apps/build/webhooks/subscribe/https
+
+## Blocking the event loop
+
+FastAPI runs an ordinary `def` route "in an external threadpool that is then awaited, instead of being called directly (as it would block the server)". An `async def` route gets no such help: it runs on the event loop, so a blocking call inside it stops everything else in that worker. A helper called from the route is called directly too, whichever way the route is declared.
+
+In code: `async def quote(): return requests.get(URL, timeout=5).json()`, `time.sleep(2)` in an async route, a sync SQLAlchemy session used in `async def`.
+
+Not a defect when: the route is a plain `def`, or the call goes through `asyncio.to_thread` or `run_in_threadpool`.
+
+Verified: 2026-12-28 https://fastapi.tiangolo.com/async/
+
+## Sending domain
+
+Google: "we recommend that you always set up SPF, DKIM, and DMARC for your domains", and mail without them "might be marked as spam or rejected with a 5.7.26 error". All senders to Gmail need SPF or DKIM; bulk senders need all three. The From domain must align with the SPF or DKIM domain for DMARC to pass. A DMARC policy of `none` only reports, so move to `quarantine` or `reject` once the reports show your own mail passing.
+
+In code: nothing. `dig +short TXT _dmarc.example.com` and the provider's domain page show the state.
+
+Not a defect when: the app sends no email.
+
+Verified: 2026-12-28 https://support.google.com/mail/answer/81126

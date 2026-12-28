@@ -8,16 +8,20 @@ plumb splits a review between a deterministic engine and a model. The engine doe
 
 - **Entry points.** Routes (Express-style `app.get`/`router.post`, NestJS decorators, Next.js and Astro file routes, FastAPI and Flask route decorators, Go `http.HandleFunc` and `mux.Handle`, Workers `fetch` handlers including dispatch tables), webhooks, cron and queue consumers, and Durable Object classes. Each gets an id (`R3`, `W1`) and a handler location.
 - **Effects.** For each entry, the lines in its handler region (and one hop into helpers defined in the same file) that write to a database, call out over the network, send mail or enqueue work.
-- **Targets.** The stack it detected (`node`, `workers`, `d1`, `postgres`, `openapi` and so on). Checks whose targets do not match are never shown to the model.
+- **Targets.** The stack it detected (`node`, `workers`, `d1`, `postgres`, `openapi`, `container`, `ci`, `email` and so on). Checks whose targets do not match are never shown to the model.
 - **Specs, migrations and documents.** OpenAPI files, SQL migrations, READMEs, ADRs and `known-issues` files.
 - **Kept-on-purpose candidates (`K` ids).** Bullets in known-issues and ADR documents, and code comments with words like `deliberate`, `best-effort`, `trade-off` or `fail-open`. A confirmed kept entry covers the code near it; a finding there is refused unless it names the entry and says why it does not apply.
 - **Profile.** `.plumb.md` at the repo root, if present: scale, tenancy, a gateway that enforces limits or auth, the style guide, the consumers. See [references/profile-template.md](../references/profile-template.md).
+
+Files over 512 KB, and files past the first 20,000, are not read. `start` says how many, and the report names them.
+
+`--diff <base>` limits the review to files changed since that ref, including new files git does not track yet. git (2.31 or later) runs with the repository's hooks, filters, file-system monitor, external diff programs and every network transport switched off, because a repository's own config can name a program to run.
 
 ## 2. Leads
 
 Leads (`L` ids) are places worth reading, not findings. They come from two sources:
 
-- **Line rules** in [rules/leads.json](../rules/leads.json). Each names a check, a pattern, and conditions that cut false positives: a window of lines that must or must not contain something (`lacks`, `unlessBefore`, `requireBefore`), the enclosing function's name, whether a table was created in the same migration. The two fixtures, written without the planted defects, raise zero leads; see [Evaluation](#evaluation).
+- **Line rules** in [rules/leads.json](../rules/leads.json). Each names a check, a pattern, and conditions that cut false positives: a window of lines that must or must not contain something (`lacks`, `unlessBefore`, `requireBefore`), the enclosing function's name, whether a table was created in the same migration. The four fixtures, written without the planted defects, raise zero leads; see [Evaluation](#evaluation). A rule reads one line at a time and only its first 1,000 characters, so a crafted or generated file cannot stall a review.
 - **The guard matrix.** In the first step the model names the repository's guard identifiers (`requireAuth`, `withOrg`, `verifySignature`). The engine builds a table of which entry carries which guard and raises a lead for each entry that lacks a guard carried by at least 60% of its route group or 80% of the API. Webhooks and public-by-nature paths (login, password reset, health) are never outliers.
 
 Every lead must be answered: confirmed with a finding, or rejected with a reason of at least 15 characters. A step does not advance while a lead is pending. Rejected leads are listed in the report so a reader can disagree.
@@ -63,12 +67,12 @@ After `redteam`, `plumb review verify` hands each Blocker and Major back for a s
 - kept-on-purpose entries and rejected leads;
 - a coverage table listing every entry point and which steps read it;
 - checks cleared, checks not checked and why, the tool ledger, the live-probe ledger;
-- **For the owner:** checks marked `[owner]` (spend alerts and caps, a one-step rollback, a timed restore drill) that no repository can answer, with the hosts and paid providers plumb found in the dependencies and config. They are never listed as not checked. A review clears one when the profile records it.
+- **For the owner:** checks marked `[owner]` (spend alerts and caps, a one-step rollback, a timed restore drill, multi-factor login on every account that can change production, key-only SSH, SPF, DKIM and DMARC for the sending domain) that no repository can answer, with the hosts and paid providers plumb found in the dependencies and config. They are never listed as not checked. A review clears one when the profile records it.
 
 Finding ids are stable across runs: a hash of the check and the quoted line, or of the check and cause. `--baseline old/report.json` marks each finding new, still open or fixed; a baseline finding this run did not report counts as fixed only if the code around it changed (each location stores a hash of the quoted statement and three lines either side), and otherwise is listed as not found again so a missed finding does not read as a fix, and `--fail-on new|Blocker|Major|Minor` exits 1 for CI. SARIF results carry `partialFingerprints` so GitHub code scanning tracks them across commits.
 
 ## Evaluation
 
-The lead rules are tested by mutation. `evals/operators/` holds exact-text edits that plant a known defect into one of three fixtures (`test/fixtures/ledger`, Node HTTP and SQLite; `test/fixtures/kiosk`, Workers, D1 and Durable Objects; `test/fixtures/studio`, Next.js, Supabase, Stripe and Anthropic with a Vercel cron). `npm run eval:mutation` applies each operator to a fresh copy and checks that a lead for the expected rule lands at the planted line, and that the unmutated fixtures raise none. Zero leads on a fixture does not mean it is free of defects: model reviews have found real ones the rules do not cover (see the results). The operator files are pinned by SHA-256 in `evals/operators.sha256`, so an operator cannot be quietly edited to suit a rule.
+The lead rules are tested by mutation. `evals/operators/` holds exact-text edits that plant a known defect into one of four fixtures (`test/fixtures/ledger`, Node HTTP and SQLite; `test/fixtures/kiosk`, Workers, D1 and Durable Objects; `test/fixtures/studio`, Next.js, Supabase, Stripe and Anthropic with a Vercel cron; `test/fixtures/depot`, FastAPI and a Go proxy with Compose, Terraform and GitHub Actions). `npm run eval:mutation` applies each operator to a fresh copy and checks that a lead for the expected rule lands at the planted line, and that the unmutated fixtures raise none. Zero leads on a fixture does not mean it is free of defects: model reviews have found real ones the rules do not cover (see the results). The operator files are pinned by SHA-256 in `evals/operators.sha256`, so an operator cannot be quietly edited to suit a rule.
 
 Model-in-the-loop results are in [evals/results/](../evals/results/).

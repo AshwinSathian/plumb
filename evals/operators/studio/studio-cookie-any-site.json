@@ -1,0 +1,17 @@
+{
+  "id": "studio-cookie-any-site",
+  "fixture": "studio",
+  "rule": "csrf-disabled",
+  "expect": {
+    "file": "src/lib/cookies.ts"
+  },
+  "edits": [
+    {
+      "file": "src/lib/cookies.ts",
+      "find": null,
+      "replace": "export const sessionCookie = { httpOnly: true, secure: true, sameSite: \"none\" as const, path: \"/\" };\n"
+    }
+  ],
+  "decoy": "bearer tokens and no cookies",
+  "what": "Another website can post to the API with the user's cookies."
+}

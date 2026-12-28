@@ -1,0 +1,17 @@
+{
+  "id": "proofs-bucket-open",
+  "fixture": "depot",
+  "rule": "public-bucket",
+  "expect": {
+    "file": "infra/main.tf"
+  },
+  "edits": [
+    {
+      "file": "infra/main.tf",
+      "find": "  block_public_policy     = true",
+      "replace": "  block_public_policy     = false"
+    }
+  ],
+  "decoy": "the same block with all four settings true",
+  "what": "A bucket policy can expose every delivery photo and signature."
+}

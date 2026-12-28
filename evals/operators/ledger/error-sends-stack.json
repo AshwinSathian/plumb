@@ -1,0 +1,17 @@
+{
+  "id": "error-sends-stack",
+  "fixture": "ledger",
+  "rule": "error-leaks-internals",
+  "expect": {
+    "file": "src/server.js"
+  },
+  "edits": [
+    {
+      "file": "src/server.js",
+      "find": "res.status(500).json({ error: { code: \"internal\", message: \"Something went wrong on our side\" } })",
+      "replace": "res.status(500).json({ error: { code: \"internal\", message: err.message, stack: err.stack } })"
+    }
+  ],
+  "decoy": "the message goes to the log and the client gets a fixed one",
+  "what": "A malformed request returns file paths, SQL text and library versions."
+}
