@@ -1,0 +1,17 @@
+{
+  "id": "image-runs-as-root",
+  "fixture": "depot",
+  "rule": "container-root",
+  "expect": {
+    "file": "Dockerfile"
+  },
+  "edits": [
+    {
+      "file": "Dockerfile",
+      "find": "RUN useradd --system --no-create-home depot\nUSER depot\n",
+      "replace": ""
+    }
+  ],
+  "decoy": "edge/Dockerfile has no USER line and starts from a nonroot base image",
+  "what": "A flaw in the service gives the attacker root inside the container."
+}

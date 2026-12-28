@@ -1,0 +1,17 @@
+{
+  "id": "login-unknown-email",
+  "fixture": "ledger",
+  "rule": "names-missing-account",
+  "expect": {
+    "file": "src/routes/session.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/session.js",
+      "find": "    if (!ok) {\n",
+      "replace": "    if (!user) return res.status(404).json({ error: { code: \"bad_credentials\", message: \"Email not found\" } });\n    if (!ok) {\n"
+    }
+  ],
+  "decoy": "one 401 for both cases",
+  "what": "A caller tests a list of addresses and learns which ones have accounts."
+}

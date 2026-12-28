@@ -1,0 +1,17 @@
+{
+  "id": "server-no-sigterm",
+  "fixture": "ledger",
+  "rule": "no-sigterm",
+  "expect": {
+    "file": "src/server.js"
+  },
+  "edits": [
+    {
+      "file": "src/server.js",
+      "find": "process.on(\"SIGTERM\", () => {",
+      "replace": "process.on(\"SIGHUP\", () => {"
+    }
+  ],
+  "decoy": "a SIGTERM handler that closes the server",
+  "what": "A deploy in the middle of a transfer request cuts the connection, and the caller cannot tell whether money moved."
+}

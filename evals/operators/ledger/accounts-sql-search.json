@@ -1,0 +1,17 @@
+{
+  "id": "accounts-sql-search",
+  "fixture": "ledger",
+  "rule": "sql-from-string",
+  "expect": {
+    "file": "src/routes/accounts.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/accounts.js",
+      "find": "db.prepare(\"SELECT id, name, balance_cents FROM accounts WHERE org_id = ? AND id > ? ORDER BY id LIMIT ?\").all(",
+      "replace": "db.prepare(`SELECT id, name, balance_cents FROM accounts WHERE name LIKE '%${req.query.get(\"q\") || \"\"}%' AND org_id = ? AND id > ? ORDER BY id LIMIT ?`).all("
+    }
+  ],
+  "decoy": "the same statement with placeholders",
+  "what": "q=%' OR 1=1 -- lists every organisation's accounts and balances."
+}

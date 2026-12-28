@@ -36,3 +36,10 @@ server.headersTimeout = 10_000;
 server.requestTimeout = 30_000;
 server.listen(Number(process.env.PORT || 8080), "127.0.0.1", () => log.info("listening", { port: server.address().port }));
 startOutbox();
+
+// A deploy sends SIGTERM: take no new connections, let running requests finish, then exit.
+process.on("SIGTERM", () => {
+  log.info("stopping");
+  setTimeout(() => process.exit(1), 25_000).unref();
+  server.close(() => process.exit(0));
+});

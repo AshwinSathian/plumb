@@ -1,0 +1,17 @@
+{
+  "id": "position-blocks-loop",
+  "fixture": "depot",
+  "rule": "blocking-in-async",
+  "expect": {
+    "file": "app/parcels.py"
+  },
+  "edits": [
+    {
+      "file": "app/parcels.py",
+      "find": "await carrier.get(\"/positions\", params={\"reference\": reference})",
+      "replace": "requests.get(\"https://api.carrier.example/positions\", params={\"reference\": reference}, timeout=5)"
+    }
+  ],
+  "decoy": "an awaited httpx.AsyncClient call",
+  "what": "While the carrier is slow, every request to the service waits."
+}

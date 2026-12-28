@@ -1,0 +1,17 @@
+{
+  "id": "session-weak-random",
+  "fixture": "depot",
+  "rule": "secret-from-weak-random",
+  "expect": {
+    "file": "app/security.py"
+  },
+  "edits": [
+    {
+      "file": "app/security.py",
+      "find": "    token = secrets.token_urlsafe(32)",
+      "replace": "    token = \"\".join(random.choices(ALPHABET, k=32))"
+    }
+  ],
+  "decoy": "secrets.token_urlsafe",
+  "what": "Session tokens can be predicted from a few observed ones."
+}

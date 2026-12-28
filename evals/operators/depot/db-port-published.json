@@ -1,0 +1,18 @@
+{
+  "id": "db-port-published",
+  "fixture": "depot",
+  "rule": "public-datastore",
+  "expect": {
+    "file": "compose.yaml",
+    "text": "5432:5432"
+  },
+  "edits": [
+    {
+      "file": "compose.yaml",
+      "find": "\"127.0.0.1:5432:5432\"",
+      "replace": "\"5432:5432\""
+    }
+  ],
+  "decoy": "the same port bound to 127.0.0.1; the edge service publishes 443",
+  "what": "Anyone on the internet can reach Postgres and guess its password; Docker publishes the port past ufw."
+}

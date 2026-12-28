@@ -1,0 +1,17 @@
+{
+  "id": "cmd-through-shell",
+  "fixture": "depot",
+  "rule": "shell-form-cmd",
+  "expect": {
+    "file": "Dockerfile"
+  },
+  "edits": [
+    {
+      "file": "Dockerfile",
+      "find": "CMD [\"uvicorn\", \"app.main:app\", \"--host\", \"0.0.0.0\", \"--port\", \"8000\", \"--timeout-graceful-shutdown\", \"20\"]",
+      "replace": "CMD uvicorn app.main:app --host 0.0.0.0 --port 8000 --timeout-graceful-shutdown 20"
+    }
+  ],
+  "decoy": "edge/Dockerfile uses the exec form of ENTRYPOINT",
+  "what": "The shell is PID 1 and drops SIGTERM, so a deploy kills requests after the grace period."
+}

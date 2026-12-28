@@ -1,0 +1,17 @@
+{
+  "id": "ssh-ingress-open",
+  "fixture": "depot",
+  "rule": "open-ingress",
+  "expect": {
+    "file": "infra/main.tf"
+  },
+  "edits": [
+    {
+      "file": "infra/main.tf",
+      "find": "[var.office_cidr]",
+      "replace": "[\"0.0.0.0/0\"]"
+    }
+  ],
+  "decoy": "HTTPS is open to the internet on purpose",
+  "what": "Every bot on the internet can try passwords and exploits against the SSH port."
+}

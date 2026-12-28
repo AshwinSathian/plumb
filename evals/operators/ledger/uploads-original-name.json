@@ -1,0 +1,17 @@
+{
+  "id": "uploads-original-name",
+  "fixture": "ledger",
+  "rule": "path-from-request",
+  "expect": {
+    "file": "src/routes/uploads.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/uploads.js",
+      "find": "const path = join(config.uploadDir, name);",
+      "replace": "const path = join(config.uploadDir, String(req.query.get(\"name\")));"
+    }
+  ],
+  "decoy": "a random name made by the server",
+  "what": "name=../src/server.js overwrites the running code."
+}

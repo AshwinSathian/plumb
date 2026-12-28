@@ -1,0 +1,22 @@
+{
+  "id": "parcels-sql-sort",
+  "fixture": "depot",
+  "rule": "sql-from-string",
+  "expect": {
+    "file": "app/parcels.py"
+  },
+  "edits": [
+    {
+      "file": "app/parcels.py",
+      "find": "    rows = await db.pool.fetch(\n        \"SELECT id, reference, status, created_at FROM parcels WHERE owner_id = $1 ORDER BY \" + ORDER[sort] + \" LIMIT $2\",\n        user_id, limit,\n    )",
+      "replace": "    rows = await db.pool.fetch(f\"SELECT id, reference, status, created_at FROM parcels WHERE owner_id = $1 ORDER BY {sort} LIMIT $2\", user_id, limit)"
+    },
+    {
+      "file": "app/parcels.py",
+      "find": "    if sort not in ORDER:\n        raise HTTPException(422, \"sort: newest or reference\")\n",
+      "replace": ""
+    }
+  ],
+  "decoy": "the sort order picked from a fixed table and joined to the statement",
+  "what": "A caller puts a subquery in sort and reads other customers' rows by how the list is ordered."
+}

@@ -1,0 +1,17 @@
+{
+  "id": "static-project-root",
+  "fixture": "ledger",
+  "rule": "static-root",
+  "expect": {
+    "file": "src/server.js"
+  },
+  "edits": [
+    {
+      "file": "src/server.js",
+      "find": "const router = new Router();",
+      "replace": "const files = express.static(process.cwd());\nconst router = new Router();"
+    }
+  ],
+  "decoy": "no static files served",
+  "what": "GET /ledger.sqlite and /package.json download the database and the source."
+}

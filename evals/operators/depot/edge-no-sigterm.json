@@ -1,0 +1,17 @@
+{
+  "id": "edge-no-sigterm",
+  "fixture": "depot",
+  "rule": "no-sigterm",
+  "expect": {
+    "file": "edge/main.go"
+  },
+  "edits": [
+    {
+      "file": "edge/main.go",
+      "find": "\tctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)\n",
+      "replace": "\tctx, stop := context.WithCancel(context.Background())\n"
+    }
+  ],
+  "decoy": "signal.NotifyContext followed by Shutdown",
+  "what": "Each deploy drops the requests the edge is serving."
+}

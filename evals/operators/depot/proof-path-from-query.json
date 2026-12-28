@@ -1,0 +1,17 @@
+{
+  "id": "proof-path-from-query",
+  "fixture": "depot",
+  "rule": "path-from-request",
+  "expect": {
+    "file": "app/parcels.py"
+  },
+  "edits": [
+    {
+      "file": "app/parcels.py",
+      "find": "    path = (config.PROOF_DIR / f\"{proof_id}.jpg\").resolve()\n    if not path.is_relative_to(config.PROOF_DIR):\n        raise HTTPException(404, \"No such proof\")\n    return FileResponse(path,",
+      "replace": "    return FileResponse(f\"/var/lib/depot/proofs/{request.query_params.get('file', name)}\","
+    }
+  ],
+  "decoy": "a resolved path checked against its folder",
+  "what": "file=../../../etc/passwd returns the server's own files."
+}

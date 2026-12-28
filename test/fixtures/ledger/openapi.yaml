@@ -42,6 +42,12 @@ paths:
       responses:
         "200": { description: The account }
         "404": { description: Not found }
+  /v1/logout:
+    post:
+      summary: End the current session
+      responses:
+        "204": { description: Signed out }
+        "401": { description: Not signed in, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /v1/transfers:
     get:
       summary: List transfers

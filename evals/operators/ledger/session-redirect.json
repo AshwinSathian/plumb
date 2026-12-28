@@ -1,0 +1,17 @@
+{
+  "id": "session-redirect",
+  "fixture": "ledger",
+  "rule": "redirect-from-request",
+  "expect": {
+    "file": "src/routes/session.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/session.js",
+      "find": "    res.status(201).json({ session: issueSession(user.id, user.org_id) });",
+      "replace": "    res.set(\"Location\", req.query.get(\"next\")).status(303).json({ session: issueSession(user.id, user.org_id) });"
+    }
+  ],
+  "decoy": "no redirect in the API",
+  "what": "A link to the real sign-in page sends the person to a copy of it that asks for the password again."
+}

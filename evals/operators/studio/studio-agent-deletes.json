@@ -1,0 +1,17 @@
+{
+  "id": "studio-agent-deletes",
+  "fixture": "studio",
+  "rule": "agent-tool-unapproved",
+  "expect": {
+    "file": "src/lib/tools.ts"
+  },
+  "edits": [
+    {
+      "file": "src/lib/tools.ts",
+      "find": null,
+      "replace": "import { admin } from \"@/lib/supabase\";\n\n// Tools the note assistant can call while it reads the pages a note links to.\nexport const deleteNotes = {\n  name: \"delete_notes\",\n  description: \"Delete notes that match a phrase.\",\n  run: async ({ phrase }: { phrase: string }) => {\n    const { count } = await admin.from(\"summaries\").delete({ count: \"exact\" }).ilike(\"body\", `%${phrase}%`);\n    return `Deleted ${count} notes`;\n  },\n};\n"
+    }
+  ],
+  "decoy": "a model call with no tools",
+  "what": "A web page linked from a note tells the assistant to delete everything, and it does."
+}

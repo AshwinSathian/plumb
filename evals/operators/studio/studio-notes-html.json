@@ -1,0 +1,17 @@
+{
+  "id": "studio-notes-html",
+  "fixture": "studio",
+  "rule": "raw-html",
+  "expect": {
+    "file": "src/app/summary/[id]/page.tsx"
+  },
+  "edits": [
+    {
+      "file": "src/app/summary/[id]/page.tsx",
+      "find": null,
+      "replace": "import { admin } from \"@/lib/supabase\";\n\nexport default async function Page({ params }: { params: Promise<{ id: string }> }) {\n  const { data } = await admin.from(\"summaries\").select(\"body\").eq(\"id\", (await params).id).single();\n  return <article dangerouslySetInnerHTML={{ __html: data?.body ?? \"\" }} />;\n}\n"
+    }
+  ],
+  "decoy": "summaries returned as JSON",
+  "what": "Notes that talk the model into printing a script tag run it in the reader's browser."
+}

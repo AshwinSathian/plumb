@@ -1,0 +1,17 @@
+{
+  "id": "log-to-file",
+  "fixture": "ledger",
+  "rule": "log-file-unrotated",
+  "expect": {
+    "file": "src/lib/log.js"
+  },
+  "edits": [
+    {
+      "file": "src/lib/log.js",
+      "find": "process.stdout.write(JSON.stringify",
+      "replace": "appendFileSync(\"/var/log/ledger/app.log\", JSON.stringify"
+    }
+  ],
+  "decoy": "JSON lines on stdout",
+  "what": "The log fills the disk the SQLite file is on, and writes start to fail."
+}

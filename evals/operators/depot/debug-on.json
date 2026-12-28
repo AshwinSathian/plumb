@@ -1,0 +1,17 @@
+{
+  "id": "debug-on",
+  "fixture": "depot",
+  "rule": "debug-mode-on",
+  "expect": {
+    "file": "app/main.py"
+  },
+  "edits": [
+    {
+      "file": "app/main.py",
+      "find": "app = FastAPI(lifespan",
+      "replace": "app = FastAPI(debug=True, lifespan"
+    }
+  ],
+  "decoy": "FastAPI built with no debug flag",
+  "what": "An unhandled error answers with a traceback that shows source and local paths."
+}

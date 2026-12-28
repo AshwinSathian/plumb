@@ -1,0 +1,17 @@
+{
+  "id": "app-is-superuser",
+  "fixture": "depot",
+  "rule": "db-superuser",
+  "expect": {
+    "file": "migrations/001_init.sql"
+  },
+  "edits": [
+    {
+      "file": "migrations/001_init.sql",
+      "find": "CREATE ROLE depot_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;",
+      "replace": "CREATE ROLE depot_api LOGIN SUPERUSER;"
+    }
+  ],
+  "decoy": "NOSUPERUSER with four table grants",
+  "what": "One injection or leaked password can drop every table and read the server's files."
+}

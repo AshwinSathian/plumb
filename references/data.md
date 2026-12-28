@@ -142,3 +142,26 @@ Verified: 2026-12-20 https://sre.google/sre-book/data-integrity/
 Verified: 2026-12-20 https://supabase.com/docs/guides/platform/backups
 Verified: 2026-12-20 https://developers.cloudflare.com/d1/reference/time-travel/
 Verified: 2026-12-20 https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_backing_up_data_periodic_recovery_testing_data.html
+
+## Query parameters
+
+SQL injection (CWE-89) is second in the 2025 CWE Top 25. A 2026 audit of 200 deployed AI-built apps counted injection as the second largest class: 199 of 1,186 vulnerabilities, in 54% of the apps. OWASP: "use parameterized queries for dynamic data values" and "use fixed application-owned choices for dynamic table names, column names, sort order". Placeholders cannot stand for a column or `ASC`/`DESC`, which is why sort parameters are where a careful codebase still slips. ORMs have raw escapes with the same hole.
+
+In code: `` db.query(`SELECT * FROM users WHERE email = '${email}'`) ``, `cursor.execute(f"... ORDER BY {sort}")`, `$queryRawUnsafe`, `fmt.Sprintf("SELECT ... %s", id)`.
+
+Not a defect when: a tagged template that binds its values (`` sql`... ${id}` `` in Drizzle, postgres.js or Prisma's `$queryRaw`), or a list of `?` marks built from an array's length.
+
+Verified: 2026-12-28 https://cwe.mitre.org/data/definitions/1435.html
+Verified: 2026-12-28 https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+Verified: 2026-12-28 https://arxiv.org/abs/2606.23130
+
+## Database role
+
+OWASP's Database Security cheat sheet: "Do not use the built-in `root`, `sa` or `SYS` accounts", "Do not grant the account administrative rights over the database instance", and "Most applications would only need `SELECT`, `UPDATE` and `DELETE` permissions. The account should not be the owner of the database". In Postgres the owner's rights to alter and drop "cannot be granted or revoked", so an app that connects as the owner can always change the schema.
+
+In code: `postgres://postgres:...@db.example/app`, `user: 'root'`, `GRANT ALL PRIVILEGES ON DATABASE app TO app`, `CREATE ROLE app SUPERUSER`.
+
+Not a defect when: the connection string is for a local database, or for the migration job only. The live grants are not in most repos: say so in `assumptions`.
+
+Verified: 2026-12-28 https://cheatsheetseries.owasp.org/cheatsheets/Database_Security_Cheat_Sheet.html
+Verified: 2026-12-28 https://www.postgresql.org/docs/current/ddl-priv.html

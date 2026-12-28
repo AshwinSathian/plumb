@@ -1,0 +1,17 @@
+{
+  "id": "logout-client-only",
+  "fixture": "ledger",
+  "rule": "logout-keeps-session",
+  "expect": {
+    "file": "src/routes/session.js"
+  },
+  "edits": [
+    {
+      "file": "src/routes/session.js",
+      "find": "    endSession(req.headers.authorization);\n",
+      "replace": ""
+    }
+  ],
+  "decoy": "endSession deletes the session row",
+  "what": "A session copied from a shared computer keeps working after its owner signs out."
+}
