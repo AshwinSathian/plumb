@@ -160,6 +160,7 @@ test("whole-file patterns in the rules stay fast on repeated input", async () =>
 test("a line cut at 1,000 characters is named in the summary and the report", async (t) => {
   const repo = copy("ledger", t);
   writeFileSync(join(repo, "src/lib/wide.js"), `${" ".repeat(1200)}eval(process.argv[2]);\n`);
-  assert.match(JSON.stringify(await start(repo, { noTools: true })), /Read in part: 1 source file .*src\/lib\/wide\.js/);
+  // The name is the repository's text, so it stays inside the data wrapper.
+  assert.match(JSON.stringify(await start(repo, { noTools: true })), /Read in part: 1 source file [^<]*<repo-data>\\nsrc\/lib\/wide\.js\\n<\/repo-data>/);
   assert.match(report(repo).markdown, /Files read in part.*src\/lib\/wide\.js/);
 });

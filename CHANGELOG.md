@@ -2,6 +2,10 @@
 
 All notable changes to plumb. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.3.2 (2026-12-28)
+
+- The start summary in 1.3.1 printed file names outside the `<repo-data>` wrapper, where a crafted name could read as an instruction to the model. They are inside it now.
+
 ## 1.3.1 (2026-12-28)
 
 - A Dockerfile of blank lines could still stall a review: two whole-file patterns took about 5 and 11 seconds per 100 KB. Whole-file patterns are now timed in a test.
