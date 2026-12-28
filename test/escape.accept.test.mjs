@@ -145,3 +145,21 @@ test("long crafted lines do not stall a review", async (t) => {
   await start(repo, { noTools: true });
   assert.ok(Date.now() - from < 3000, `took ${Date.now() - from} ms`);
 });
+
+test("whole-file patterns in the rules stay fast on repeated input", async () => {
+  const { re, loadRules } = await import("../lib/scan.mjs");
+  const shapes = ["\n", " ", "\n ", "FROM ", "USER ", "; ", ";a", "axios.create({", "allow_credentials", "credentials: ", "driver: "];
+  for (const r of loadRules()) for (const k of ["unlessFile", "requireFile"]) if (r[k]) for (const s of shapes)
+    for (const text of [s.repeat(100_000 / s.length), `allow_credentials,;${s.repeat(100_000 / s.length)}`]) {
+      const from = performance.now();
+      re(r[k]).test(text);
+      assert.ok(performance.now() - from < 500, `${r.id} ${k} on ${JSON.stringify(s)}: ${performance.now() - from} ms`);
+    }
+});
+
+test("a line cut at 1,000 characters is named in the summary and the report", async (t) => {
+  const repo = copy("ledger", t);
+  writeFileSync(join(repo, "src/lib/wide.js"), `${" ".repeat(1200)}eval(process.argv[2]);\n`);
+  assert.match(JSON.stringify(await start(repo, { noTools: true })), /Read in part: 1 source file .*src\/lib\/wide\.js/);
+  assert.match(report(repo).markdown, /Files read in part.*src\/lib\/wide\.js/);
+});
