@@ -2,6 +2,10 @@
 
 All notable changes to plumb. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- The skill description was 1,323 characters and the Agent Skills spec allows 1,024, so an agent that enforces the limit could cut it or refuse the skill. It is 1,012 now, and a test holds the limit.
+
 ## 1.3.2 (2026-12-28)
 
 - The start summary in 1.3.1 printed file names outside the `<repo-data>` wrapper, where a crafted name could read as an instruction to the model. They are inside it now.

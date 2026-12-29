@@ -18,7 +18,8 @@ test("frontmatter has only name and a single-line description safe for YAML", ()
   assert.deepEqual(lines.map((l) => l.split(":")[0]), ["name", "description"]);
   const d = lines[1].slice("description: ".length);
   assert.ok(!d.includes(": ") && !d.includes(" #") && !/^["'[{>|*&!%@`]/.test(d), "description needs quoting in YAML");
-  assert.ok(d.length <= 1024 + 400, `description ${d.length} chars`);
+  // The Agent Skills spec (agentskills.io/specification) allows 1,024 characters.
+  assert.ok(d.length > 0 && d.length <= 1024, `description ${d.length} chars`);
   assert.equal(lines[0], "name: plumb");
 });
 
